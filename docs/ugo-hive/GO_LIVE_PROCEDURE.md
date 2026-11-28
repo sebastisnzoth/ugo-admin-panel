@@ -9,6 +9,28 @@ endpoint de lectura · Neon TEST como infraestructura independiente.
 
 ---
 
+## Comando único (hace los pasos 1–6 de la máquina local)
+
+En la Mac del fundador, con el repositorio en la rama de trabajo:
+
+```bash
+sh scripts/hive/mac/go-live-local.sh
+```
+
+Pide **una sola vez** la URL del rol de migraciones de Neon (entrada oculta, no se imprime),
+y a partir de ahí encadena: activación verificada y reversible → detección de OpenClaw y
+FreeLLMAPI → verificación de inferencia real con coste declarado → arranque del worker →
+**una tarea real con un agente** (Sentinel + Judge) → observación de 24 h. Se detiene en el
+primer fallo y deja estado en `~/.ugo-hive/state/go-live.json` y log en `~/.ugo-hive/logs/`.
+
+Opciones: `--check` (sólo diagnóstico), `--from 3`, `--steps "1,3,5"`, `--no-daemon`,
+`--no-observe`, `--non-interactive` (todo por variables de entorno).
+
+Los pasos de abajo quedan como referencia y para el despliegue del endpoint (Render), que
+sigue siendo un clic con cuenta propia.
+
+---
+
 ## Paso 0 · Comprobar el terreno (2 min, no cambia nada)
 
 ```bash

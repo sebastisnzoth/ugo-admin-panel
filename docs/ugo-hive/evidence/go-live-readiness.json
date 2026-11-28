@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T13:12:16.024Z",
+  "generated_at": "2026-11-28T14:39:45.630Z",
   "mode": "READ_ONLY",
   "writes_to_database": false,
   "deploy": false,
@@ -10,7 +10,7 @@
       "id": "repo",
       "step": "ningún archivo versionado contiene una cadena de conexión con contraseña",
       "status": "VERIFIED",
-      "files": 2815,
+      "files": 2821,
       "offenders": []
     },
     {
@@ -40,7 +40,8 @@
       "scripts": [
         "scripts/hive/mac/install-local.sh",
         "scripts/hive/mac/hive-worker.sh",
-        "scripts/hive/mac/observe.sh"
+        "scripts/hive/mac/observe.sh",
+        "scripts/hive/mac/go-live-local.sh"
       ],
       "issues": []
     },

@@ -208,6 +208,7 @@ function checkInstaller() {
     install: 'scripts/hive/mac/install-local.sh',
     control: 'scripts/hive/mac/hive-worker.sh',
     observe: 'scripts/hive/mac/observe.sh',
+    go_live: 'scripts/hive/mac/go-live-local.sh',
   }
   const issues = []
   for (const file of Object.values(scripts)) {

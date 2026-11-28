@@ -728,3 +728,38 @@ código pendiente para ellos; hay pasos humanos en el procedimiento único.
 es el mecanismo (replica PostgreSQL), y el JSON lo declara.
 
 **USD 0 · sin deploy · sin merge · PROD intacta · sin datos borrados.**
+
+---
+
+## 20. Intento de ejecución final desde este entorno
+
+Se intentó ejecutar la puesta en marcha completa desde el sandbox. Resultado exacto, sin
+adornos:
+
+| Requisito | Comprobación | Resultado |
+|---|---|---|
+| Credenciales de Neon | `env` sin `HIVE_*`/`DATABASE_URL`; `~/.ugo-hive/secrets` no existe | **no disponibles** |
+| Alcanzar Neon | `curl https://neon.tech` → `SSL_ERROR_SYSCALL`, código 000 | **sin salida de red** |
+| Alcanzar Render | `curl https://api.render.com` → código 000 | **sin salida de red** |
+| Mac del fundador | no hay acceso remoto a su equipo | **imposible** |
+
+Por tanto los pasos 1–8 del procedimiento **no se pueden ejecutar aquí**, y por eso no hay URL,
+ni primera tarea real en Neon, ni vigilancia de 24 h. Lo que sí se hizo:
+
+1. **Comando único** `scripts/hive/mac/go-live-local.sh`: activa los logins, detecta los
+   backends locales, verifica la inferencia real, arranca el worker, ejecuta una tarea con un
+   agente y deja la observación lista. Un solo comando, una sola pregunta (la URL de
+   migraciones, entrada oculta).
+2. **Verificado de punta a punta** contra PostgreSQL 16 real y un backend local de pruebas:
+   `tests/hive/go-live-local.test.mjs` (3 pruebas) comprueba que el comando activa los dos
+   roles, exige dos respuestas distintas del proveedor, ejecuta la tarea hasta `SUCCEEDED/DONE`
+   con Judge y **se detiene** si no hay backend. Es un ensayo de contrato: la evidencia que
+   produce lo declara (`disclosure.kind = LOCAL_GO_LIVE`).
+3. **Gate** `npm run hive:go-live`: `BLOCKED` · 2 `VERIFIED` · 4 `READY` (incluye el instalador
+   y el comando único) · 7 `BLOCKED` · **0 `FAIL`**.
+
+**Lo que falta es tuyo y son tres cosas:** pegar la URL de migraciones en el comando único
+(Neon TEST), tener OpenClaw/FreeLLMAPI corriendo en la Mac, y pulsar el botón de Render.
+Nada de eso se puede hacer desde aquí sin inventar resultados.
+
+**USD 0 · sin deploy · sin merge · PROD intacta.**
