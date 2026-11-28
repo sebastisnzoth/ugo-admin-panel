@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T04:39:44.350Z",
+  "generated_at": "2026-11-28T13:12:13.332Z",
   "package_version": "2.2.0",
   "environment": {
     "engine": "PostgreSQL 16.2 on x86_64-pc-linux-gnu",
@@ -16,20 +16,20 @@
   },
   "steps": [
     {
-      "at": "2026-11-28T04:39:44.460Z",
+      "at": "2026-11-28T13:12:13.441Z",
       "step": "roles existentes en NOLOGIN (sin crearlos aquí)",
       "hive_app": false,
       "hive_console_ro": false
     },
     {
-      "at": "2026-11-28T04:39:44.522Z",
+      "at": "2026-11-28T13:12:13.500Z",
       "step": "logins activados y verificados",
       "ok": true,
       "checks": 12,
       "dsn_leaked": false
     },
     {
-      "at": "2026-11-28T04:39:44.598Z",
+      "at": "2026-11-28T13:12:13.574Z",
       "step": "proveedor local verificado",
       "exit": 0,
       "checks": {
@@ -43,7 +43,7 @@
       }
     },
     {
-      "at": "2026-11-28T04:39:44.770Z",
+      "at": "2026-11-28T13:12:13.766Z",
       "step": "tarea única ejecutada",
       "exit": 0,
       "state": "SUCCEEDED",
@@ -51,7 +51,7 @@
       "events": "ENQUEUED → LEASED → SUCCEEDED"
     },
     {
-      "at": "2026-11-28T04:39:44.778Z",
+      "at": "2026-11-28T13:12:13.776Z",
       "step": "instantánea real",
       "departments": 13,
       "department_ids": [
@@ -84,7 +84,7 @@
       "quota_monthly": "UNKNOWN"
     },
     {
-      "at": "2026-11-28T04:39:44.803Z",
+      "at": "2026-11-28T13:12:13.800Z",
       "step": "endpoint autenticado",
       "anonymous": 401,
       "not_superadmin": 403,
@@ -95,7 +95,7 @@
       "read_only": true
     },
     {
-      "at": "2026-11-28T04:39:44.805Z",
+      "at": "2026-11-28T13:12:13.801Z",
       "step": "auth sin clave de servicio",
       "mode": "user",
       "identity": {
@@ -109,7 +109,7 @@
       "privileged_credentials_used": false
     },
     {
-      "at": "2026-11-28T04:39:44.822Z",
+      "at": "2026-11-28T13:12:13.819Z",
       "step": "interruptor de emergencia en sus dos niveles",
       "database_level": {
         "action": "STOPPED",
@@ -121,7 +121,7 @@
       }
     },
     {
-      "at": "2026-11-28T04:39:44.838Z",
+      "at": "2026-11-28T13:12:13.833Z",
       "step": "vigilancia preparada",
       "samples": 2,
       "read_failures": 0,
@@ -129,7 +129,7 @@
       "jsonl_contains_dsn": false
     },
     {
-      "at": "2026-11-28T04:39:44.871Z",
+      "at": "2026-11-28T13:12:13.859Z",
       "step": "frontend sin credenciales ni polling",
       "files": 296,
       "dsn": 0
@@ -211,10 +211,10 @@
   "local_provider": {
     "ok": true,
     "code": "LOCAL_PROVIDER_VERIFIED",
-    "endpoint": "http://127.0.0.1:37791",
+    "endpoint": "http://127.0.0.1:42875",
     "shape": "hive",
     "model": "mock/free",
-    "latency_ms": 38,
+    "latency_ms": 33,
     "text_chars": 51,
     "usage": {
       "prompt_tokens": 65,
@@ -249,7 +249,7 @@
       "department_id": null
     },
     "job": {
-      "id": "db739423-6630-4db3-a73b-90f15930ff5c",
+      "id": "6368deb5-65db-4d45-b4e6-8a491f9ff3b8",
       "state": "SUCCEEDED",
       "status": "DONE",
       "attempts": 1,
@@ -264,7 +264,7 @@
         "model": "mock/free",
         "cost_usd": 0,
         "provider": "local",
-        "latency_ms": 49,
+        "latency_ms": 57,
         "text_chars": 51,
         "total_tokens": 89,
         "prompt_tokens": 81,

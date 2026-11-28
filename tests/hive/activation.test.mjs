@@ -1,12 +1,12 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { startPostgres, postgresAvailable, migrationFiles } from '../../scripts/hive/pg-harness.mjs'
 import { PsqlClient } from '../../hive/worker/db.mjs'
-import { withCredentials } from '../../scripts/hive/activate-logins.mjs'
+import { withCredentials, verifyTarget, restoreSql } from '../../scripts/hive/activate-logins.mjs'
 
 // Activación de los DOS logins ya creados, en el orden real: primero existen NOLOGIN (como
 // los dejó ChatGPT en Neon), después se activan. El script no crea roles ni migra nada.
@@ -55,6 +55,7 @@ const run = (args, env = {}) => spawnSync('node', ['scripts/hive/activate-logins
     PATH: `${server?.bin}:${process.env.PATH}`,
     PSQL_BIN: server ? join(server.bin, 'psql') : 'psql',
     HIVE_MIGRATOR_DATABASE_URL: adminUrl,
+    HIVE_ALLOW_LOCAL_TARGET: '1',
     ...env,
   },
 })
@@ -129,6 +130,89 @@ test('activación: los secretos quedan en archivos 600 y sirven para conectar', 
   assert.throws(() => worker.run(`insert into hive.jobs (idempotency_key, prompt) values ('x', 'x')`), /PSQL_FAILED/)
   assert.equal(reader.run('select current_user'), 'hive_console_ro')
   assert.throws(() => reader.run('select hive.reserve_job(\'ro\', 60)'), /PSQL_FAILED/)
+})
+
+test('activación: un destino que no es el autorizado se rechaza SIN tocar nada', { skip: unavailable(), timeout: 60000 }, () => {
+  const before = server.psql(`select string_agg(rolname || ':' || rolcanlogin, ',' order by rolname) from pg_roles
+                               where rolname in ('hive_app','hive_console_ro')`)
+  const wrongProject = run(['--apply', '--secret-dir', secretDir], {
+    HIVE_CONFIRM_ACTIVATION: 'APLICAR', HIVE_EXPECTED_PROJECT: 'otro-proyecto-12345678',
+  })
+  assert.equal(wrongProject.status, 4)
+  assert.match(wrongProject.stderr, /TARGET_NOT_AUTHORIZED/)
+  assert.match(wrongProject.stderr, /proyecto/)
+
+  const wrongDatabase = run(['--apply', '--secret-dir', secretDir], {
+    HIVE_CONFIRM_ACTIVATION: 'APLICAR', HIVE_EXPECTED_DATABASE: 'otra_base',
+  })
+  assert.equal(wrongDatabase.status, 4)
+
+  // Sin permiso explícito, un destino loopback no se confunde con Neon TEST.
+  const localRefused = run(['--apply', '--secret-dir', secretDir], {
+    HIVE_CONFIRM_ACTIVATION: 'APLICAR', HIVE_ALLOW_LOCAL_TARGET: '',
+  })
+  assert.equal(localRefused.status, 4)
+  assert.match(localRefused.stderr, /loopback/)
+
+  const after = server.psql(`select string_agg(rolname || ':' || rolcanlogin, ',' order by rolname) from pg_roles
+                              where rolname in ('hive_app','hive_console_ro')`)
+  assert.equal(after, before)
+})
+
+test('activación: la simulación declara destino y estado previo, y es idempotente', { skip: unavailable(), timeout: 60000 }, () => {
+  const dry = run([])
+  assert.equal(dry.status, 0, dry.stderr)
+  const report = JSON.parse(dry.stdout.slice(0, dry.stdout.lastIndexOf('}') + 1))
+  assert.equal(report.target.database, 'hive')
+  assert.equal(report.target.project, 'dry-heart-24391962')
+  assert.equal(report.target.schema_version, '2.2.0')
+  assert.equal(report.target.host, 'local')
+  assert.equal(typeof report.previous_state.worker.login, 'boolean')
+})
+
+test('activación: la reversión restaura NOLOGIN y deja constancia', { skip: unavailable(), timeout: 120000 }, () => {
+  const plans = readdirSync(secretDir).filter(file => file.startsWith('activation-rollback-'))
+  assert.ok(plans.length >= 1, 'la activación debe dejar un plan de reversión')
+  const planFile = join(secretDir, plans.sort().at(-1))
+  assert.equal(statSync(planFile).mode & 0o777, 0o600)
+  const plan = JSON.parse(readFileSync(planFile, 'utf8'))
+  assert.equal(plan.roles.worker.role, 'hive_app')
+  assert.equal(JSON.stringify(plan).includes('postgresql://'), false)
+
+  const withoutConfirmation = run(['--rollback', planFile], { HIVE_CONFIRM_ROLLBACK: '' })
+  assert.equal(withoutConfirmation.status, 2)
+  assert.match(withoutConfirmation.stderr, /ROLLBACK_CONFIRMATION_REQUIRED/)
+
+  const rolled = run(['--rollback', planFile], { HIVE_CONFIRM_ROLLBACK: 'RESTAURAR' })
+  assert.equal(rolled.status, 0, rolled.stderr)
+  const report = JSON.parse(rolled.stdout.slice(0, rolled.stdout.lastIndexOf('}') + 1))
+  assert.deepEqual(report.roles_nologin, { worker: true, reader: true })
+  const roles = server.psql(`select string_agg(rolname || ':' || rolcanlogin, ',' order by rolname) from pg_roles
+                              where rolname in ('hive_app','hive_console_ro')`)
+  assert.equal(roles, 'hive_app:false,hive_console_ro:false')
+})
+
+test('activación: el destino se decide por lo que dice el servidor, no por la URL', () => {
+  const facts = { database: 'hive', neon_project_id: 'dry-heart-24391962', schema_version: '2.2.0', fingerprint: 'abc' }
+  assert.equal(verifyTarget(facts, { hostname: 'ep-x.neon.tech' }).ok, true)
+  assert.equal(verifyTarget(facts, { hostname: 'ep-x.neon.tech', expected: { ...facts, project: 'otro' } }).ok, false)
+  assert.equal(verifyTarget({ ...facts, schema_version: '2.1.0' }, { hostname: 'ep-x.neon.tech' }).ok, false)
+  assert.equal(verifyTarget({ ...facts, fingerprint: null }, { hostname: 'ep-x.neon.tech' }).ok, false)
+  assert.equal(verifyTarget(facts, { hostname: 'db.tmossnqfwfwjrtzwcbmm.supabase.co' }).ok, false)
+  assert.equal(verifyTarget(facts, { hostname: '127.0.0.1' }).ok, false)
+  assert.equal(verifyTarget(facts, { hostname: '127.0.0.1', allowLocal: true }).ok, true)
+  assert.equal(verifyTarget({ ...facts, database: 'otra' }, { hostname: 'ep-x.neon.tech' }).ok, false)
+})
+
+test('activación: el SQL de reversión sólo toca los dos roles y valida las claves', () => {
+  const plan = { roles: { worker: { connlimit: 5, config: ['statement_timeout=30s'] }, reader: { connlimit: 3, config: [] } } }
+  const sql = restoreSql(plan)
+  assert.match(sql, /^\\set ON_ERROR_STOP on\nbegin;/)
+  assert.match(sql, /alter role hive_app nologin password null;/)
+  assert.match(sql, /alter role hive_console_ro connection limit 3;/)
+  assert.match(sql, /statement_timeout = '30s'/)
+  assert.equal(/alter role (postgres|hive_owner)/.test(sql), false)
+  assert.throws(() => restoreSql({ roles: { worker: { connlimit: 5, config: ['a b=c'] } } }), /ROLLBACK_CONFIG_KEY_INVALID/)
 })
 
 test('activación: el reemplazo de credenciales conserva host y base', () => {

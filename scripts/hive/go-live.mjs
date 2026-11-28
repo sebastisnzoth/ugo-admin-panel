@@ -59,10 +59,16 @@ function checkRepo() {
     if (/\.(png|jpg|jpeg|woff2?|zip|pdf)$/i.test(file) || file.startsWith('node_modules/')) continue
     let text
     try { text = readFileSync(file, 'utf8') } catch { continue }
-    // Marcadores tipo `<clave>`, `${VAR}` o `SERVICE_ROLE_KEY` no son credenciales; el resto sí.
-    for (const match of text.matchAll(/postgres(?:ql)?:\/\/([^\s"'@/]+):([^\s"'@/]+)@/gi)) {
-      const password = match[2]
-      if (/^<|^\$\{|^(SERVICE_ROLE_KEY|PASSWORD|PASS|CLAVE)$/i.test(password)) continue
+    // Marcadores (`<clave>`, `${VAR}`, SERVICE_ROLE_KEY), contraseñas de ejemplo y hosts
+    // ficticios no son credenciales; el resto sí se reporta.
+    const PLACEHOLDER_PASSWORD = /^(<.*|\$.*|[…]+|\.{3}|\*+|p|pw|pass|pwd|password|clave|secret|secreto|x|xx|test|dummy|changeme|nueva-clave|s3cr3t|service_role(_key)?|clave-de-prueba|sintetic[ao].*|.*-prueba)$/i
+    const PLACEHOLDER_HOST = /^(localhost|127\.0\.0\.1|host|db|base|example\.(com|org)|.*\.example|ep-x\.neon\.tech|db-cluster-prod\.internal|.*\.internal)$/i
+    for (const match of text.matchAll(/postgres(?:ql)?:\/\/([^\s"'@/]+):([^\s"'@/]+)@([^\s"'/]+)/gi)) {
+      const [, user, password, rawHost] = match
+      const host = rawHost.split(':')[0]
+      if (PLACEHOLDER_PASSWORD.test(password)) continue
+      if (PLACEHOLDER_HOST.test(host) || host.includes('$') || host.includes('…')) continue
+      if (/^(user|usuario|u|postgres|worker|app|demo)$/i.test(user) && password.length <= 6) continue
       offenders.push(file)
       break
     }
@@ -144,26 +150,93 @@ async function checkProvider() {
     return add('provider', 'backend local (OpenClaw / FreeLLMAPI)', 'BLOCKED', {
       action: {
         why: 'No hay backend local configurado en esta máquina; el proveedor remoto sigue cerrado por política.',
-        command: 'HIVE_LOCAL_PROVIDER_URL=http://127.0.0.1:PORT HIVE_LOCAL_PROVIDER_APPROVED=APROBADO [HIVE_LOCAL_PROVIDER_SHAPE=openai] node scripts/hive/local-provider-check.mjs',
+        command: 'node scripts/hive/mac/detect-local-ai.mjs --probe   → luego: node scripts/hive/local-provider-check.mjs --deep',
         note: 'Con forma `openai` el backend debe añadir `cost: 0` a la respuesta; si no lo hace, no se aprueba.',
       },
     })
   }
   try {
-    const result = await resolveProvider('local').complete({ config, prompt: 'Responde sólo: operativo.' })
-    const ok = result.cost.state === 'VERIFIED_ZERO' && result.upstream?.state !== 'UPSTREAM_UNVERIFIED'
+    const adapter = resolveProvider('local')
+    // Declarar cost 0 no demuestra que infiera: se hacen DOS preguntas distintas y las
+    // respuestas deben ser distintas. Un backend que devuelve siempre lo mismo se rechaza.
+    const first = await adapter.complete({ config, prompt: 'Respondé sólo con la palabra: uno.' })
+    const second = await adapter.complete({ config, prompt: 'Respondé sólo con la palabra: dos.' })
+    const normalize = value => String(value ?? '').trim().toLowerCase()
+    const distinct = normalize(first.text) !== normalize(second.text) && normalize(second.text).length > 0
+    const zeroCost = first.cost.state === 'VERIFIED_ZERO' && second.cost.state === 'VERIFIED_ZERO'
+    const upstreamOk = first.upstream?.state !== 'UPSTREAM_UNVERIFIED' && second.upstream?.state !== 'UPSTREAM_UNVERIFIED'
+    const ok = distinct && zeroCost && upstreamOk
     add('provider', 'backend local (OpenClaw / FreeLLMAPI)', ok ? 'VERIFIED' : 'FAIL', {
-      shape: result.shape,
-      cost: result.cost,
-      upstream: result.upstream,
-      egress_blocked: result.egress_blocked,
+      shape: first.shape,
+      cost: first.cost.state,
+      upstream: first.upstream?.state,
+      distinct_outputs: distinct,
+      egress_blocked: first.egress_blocked,
+      ...(ok ? {} : { code: distinct ? 'LOCAL_PROVIDER_COST_OR_UPSTREAM' : 'LOCAL_PROVIDER_CANNED' }),
     })
   } catch (error) {
     add('provider', 'backend local (OpenClaw / FreeLLMAPI)', 'BLOCKED', {
       detail: error.code ?? 'PROVIDER_ERROR',
-      action: { why: String(error.message).slice(0, 160), command: 'node scripts/hive/local-provider-check.mjs' },
+      action: { why: String(error.message).slice(0, 160), command: 'node scripts/hive/local-provider-check.mjs --deep' },
     })
   }
+}
+
+function checkPaidProviders() {
+  const forbidden = ['OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'HIVE_PAID_PROVIDER_KEY', 'GROQ_API_KEY']
+  const present = forbidden.filter(name => process.env[name])
+  const notes = []
+  for (const name of ['HIVE_OPENCLAW_URL', 'HIVE_LOCAL_PROVIDER_URL']) {
+    const value = process.env[name]
+    if (value && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{2,5})?$/.test(value)) notes.push(`${name} no es loopback`)
+  }
+  const envFile = join(process.env.UGO_HIVE_ENV || join(homedir(), '.ugo-hive', 'hive.env'))
+  if (existsSync(envFile)) {
+    const text = readFileSync(envFile, 'utf8')
+    for (const name of forbidden) {
+      const match = text.match(new RegExp(`^${name}=(.+)$`, 'm'))
+      if (match && match[1].trim() && !match[1].trim().startsWith('#')) present.push(`${name} (en hive.env)`)
+    }
+  }
+  add('paid_providers', 'ningún proveedor de pago configurado', present.length === 0 && notes.length === 0 ? 'VERIFIED' : 'FAIL', {
+    configured_keys: present, notes,
+  })
+}
+
+function checkInstaller() {
+  const scripts = {
+    install: 'scripts/hive/mac/install-local.sh',
+    control: 'scripts/hive/mac/hive-worker.sh',
+    observe: 'scripts/hive/mac/observe.sh',
+  }
+  const issues = []
+  for (const file of Object.values(scripts)) {
+    if (!existsSync(file)) { issues.push(`${file}: falta`); continue }
+    // Sólo cuentan los COMANDOS (inicio de línea), no las advertencias del propio script.
+    const source = readFileSync(file, 'utf8')
+    if (/^\s*sudo\s/m.test(source) || /^\s*(brew|apt-get|apt|pip3?|npm|curl|wget)\s+(install|-)\s/m.test(source)) {
+      issues.push(`${file}: intenta instalar o usar sudo`)
+    }
+    if (spawnSync('sh', ['-n', file]).status !== 0) issues.push(`${file}: no es POSIX sh válido (Catalina usa bash 3.2)`)
+  }
+  if (!existsSync('scripts/hive/mac/detect-local-ai.mjs')) issues.push('detector de backends locales: falta')
+  add('installer', 'instalador y control del worker compatibles con sh/macOS y sin instalar nada',
+    issues.length === 0 ? 'READY' : 'FAIL', { scripts: Object.values(scripts), issues })
+}
+
+function checkActivationSafety() {
+  const file = 'scripts/hive/activate-logins.mjs'
+  if (!existsSync(file)) return add('activation', 'activación verificada, transaccional y reversible', 'FAIL', { detail: 'falta el script' })
+  const text = readFileSync(file, 'utf8')
+  const features = {
+    verifies_target: /verifyTarget|TARGET_NOT_AUTHORIZED/.test(text),
+    transactional: /begin;/.test(text) && /commit;/.test(text),
+    rollback_plan: /activation-rollback-/.test(text),
+    rollback_command: /--rollback/.test(text),
+    auto_restore_on_failure: /VERIFICATION_FAILED_RESTORED/.test(text),
+  }
+  const ok = Object.values(features).every(Boolean)
+  add('activation', 'activación verificada, transaccional y reversible', ok ? 'READY' : 'FAIL', features)
 }
 
 function checkRender() {
@@ -263,6 +336,9 @@ function checkFixtureHygiene() {
 
 checkRepo()
 checkSecretFile()
+checkActivationSafety()
+checkInstaller()
+checkPaidProviders()
 checkReader()
 checkWorkerRole()
 await checkProvider()

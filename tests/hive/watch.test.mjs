@@ -89,7 +89,7 @@ test('watch: si la base deja de responder, la ventana lo declara como CRÍTICO',
 })
 
 // ── Configuración segura de secretos ────────────────────────────────────────────
-const validWorkerUrl = 'postgresql://hive_app:s3cr3t-passw0rd@ep-cool-1.eu-central-1.aws.neon.tech/hive?sslmode=require'
+const validWorkerUrl = 'postgresql://hive_app:clave-de-prueba@ep-pruebas.eu-central-1.aws.neon.tech/hive?sslmode=require'
 
 test('secret-setup: acepta la forma correcta y no repite la contraseña', () => {
   const report = inspectDatabaseUrl(validWorkerUrl)

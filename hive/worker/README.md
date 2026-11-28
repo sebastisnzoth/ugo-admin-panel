@@ -134,6 +134,19 @@ HIVE_CONFIRM_ACTIVATION=APLICAR node scripts/hive/activate-logins.mjs --apply \
 Escribe `~/.ugo-hive/secrets/*-database-url.url` con modo **600**, nunca imprime la cadena y
 se niega si el directorio de secretos cae dentro del repositorio.
 
+## Arranque y control en la Mac del fundador
+
+```bash
+sh scripts/hive/mac/install-local.sh --check     # requisitos (no instala nada)
+sh scripts/hive/mac/hive-worker.sh doctor        # identidad, permisos, proveedor, emergencia
+sh scripts/hive/mac/hive-worker.sh start|stop|status|logs 100
+sh scripts/hive/mac/hive-worker.sh emergency on|off|status
+node scripts/hive/mac/detect-local-ai.mjs --probe  # ver qué backends existen (sin tocarlos)
+sh scripts/hive/mac/observe.sh --check              # ¿se puede observar ya?
+```
+
+Procedimiento completo y único: `docs/ugo-hive/GO_LIVE_PROCEDURE.md`.
+
 ## Una sola tarea con un solo agente
 
 ```bash

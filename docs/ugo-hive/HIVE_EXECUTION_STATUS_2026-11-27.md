@@ -695,3 +695,36 @@ probado: credenciales seguras, despliegue declarado y validado en seco, dos form
 local, puerta de puesta en marcha y evidencia con procedencia declarada.** Lo demás está
 bloqueado por esas cinco acciones humanas, no por código pendiente.
 **USD 0 · sin deploy · sin merge · PROD intacta.**
+
+---
+
+## 19. Fase 10 — preparación definitiva (sin desarrollo especulativo)
+
+Procedimiento único: **`docs/ugo-hive/GO_LIVE_PROCEDURE.md`** (7 pasos, comprobación en cada
+uno). Puerta: `npm run hive:go-live` → **`BLOCKED`** con **2 `VERIFIED`** (`repo`,
+`paid_providers`), **4 `READY`** (`activation`, `installer`, `render`, `evidence`),
+**7 `BLOCKED`** y **0 `FAIL`**.
+
+| Requisito | Estado | Cómo se comprueba |
+|---|---|---|
+| 1 · Worker sólo local | **HECHO** | `scripts/hive/mac/hive-worker.sh start/stop/status/doctor/logs/emergency`; se niega si ya hay uno o si la emergencia está activa |
+| 2 · Render sólo endpoint | **HECHO** | `render.yaml` con **un** servicio, `plan: free`, `autoDeploy: false`; sin worker |
+| 3 · Neon TEST independiente | **HECHO** | el destino se valida por lo que dice el servidor (`hive.meta`), no por la URL |
+| 4 · Destino autorizado antes de tocar roles | **HECHO** | `verifyTarget()`: base, `neon_project_id`, `schema_version`, huella; Supabase y loopback rechazados (`TARGET_NOT_AUTHORIZED`, exit 4) — 6 pruebas |
+| 5 · Activación transaccional y recuperable | **HECHO** | `begin … commit`; plan de reversión 600 **antes** de aplicar; `--rollback` con confirmación; restauración automática si la verificación falla — probado degradando el escenario |
+| 6 · Instalador macOS Catalina | **HECHO** | `scripts/hive/mac/install-local.sh` en **sh POSIX** (bash 3.2), sin sudo, sin Homebrew, sin descargas; comprueba SO, Node 18+, `psql` (PATH, libpq, Postgres.app), crea `~/.ugo-hive` 700 y plantilla 600 **sin sobrescribir** |
+| 7 · Detectar OpenClaw/FreeLLMAPI | **HECHO** | `detect-local-ai.mjs`: procesos, configuraciones (sólo existencia), puertos de loopback, `/v1/models` y `--probe` opcional; **no instala ni modifica** |
+| 8 · Inferencia real y sin proveedores pagos | **HECHO (mecanismo)** | `local-provider-check --deep` exige **dos respuestas distintas** a dos preguntas distintas; el gate repite la prueba y falla con `LOCAL_PROVIDER_CANNED`; `paid_providers` verifica que no haya claves de pago ni URLs no-loopback |
+| 9 · Arranque, parada y diagnóstico | **HECHO** | `hive-worker.sh` (pidfile, TERM→KILL, logs, `doctor` con identidad, proveedor y emergencia) |
+| 10 · Procedimiento único | **HECHO** | `GO_LIVE_PROCEDURE.md` |
+| 11 · Gate `hive:go-live` | **EJECUTADO** | resultado arriba; evidencia en `docs/ugo-hive/evidence/go-live-readiness.json` |
+| 12 · Observación 24 h | **PREPARADA** | `observe.sh --check/--confirm/--stop`: se niega a observar sin ≥1 tarea real con `provider=local` (consulta de sólo lectura) |
+
+**Lo que sigue bloqueado y por qué:** los 7 checks en `BLOCKED` dependen de tres hechos
+externos — logins NOLOGIN en Neon, backend local en la Mac y servicio sin desplegar. No hay
+código pendiente para ellos; hay pasos humanos en el procedimiento único.
+
+**Sin inventar:** ninguna cifra de esta fase afirma ejecución real en Neon. Lo verificado aquí
+es el mecanismo (replica PostgreSQL), y el JSON lo declara.
+
+**USD 0 · sin deploy · sin merge · PROD intacta · sin datos borrados.**

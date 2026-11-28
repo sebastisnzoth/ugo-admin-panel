@@ -96,7 +96,7 @@ try {
   // ── 2 · activación segura de los dos logins ───────────────────────────────────
   const adminUrl = `postgresql://postgres@127.0.0.1:${server.port}/hive?sslmode=disable`
   const activation = spawnSync('node', ['scripts/hive/activate-logins.mjs', '--apply', '--secret-dir', secretDir], {
-    env: envFor({ HIVE_MIGRATOR_DATABASE_URL: adminUrl, HIVE_CONFIRM_ACTIVATION: 'APLICAR' }),
+    env: envFor({ HIVE_MIGRATOR_DATABASE_URL: adminUrl, HIVE_CONFIRM_ACTIVATION: 'APLICAR', HIVE_ALLOW_LOCAL_TARGET: '1' }),
     encoding: 'utf8',
   })
   if (activation.status !== 0) throw new Error(`ACTIVATION_FAILED: ${activation.stderr.slice(0, 400)}`)

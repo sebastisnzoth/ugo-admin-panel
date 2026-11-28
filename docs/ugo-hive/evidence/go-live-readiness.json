@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T04:46:40.111Z",
+  "generated_at": "2026-11-28T13:12:16.024Z",
   "mode": "READ_ONLY",
   "writes_to_database": false,
   "deploy": false,
@@ -10,7 +10,7 @@
       "id": "repo",
       "step": "ningún archivo versionado contiene una cadena de conexión con contraseña",
       "status": "VERIFIED",
-      "files": 2734,
+      "files": 2815,
       "offenders": []
     },
     {
@@ -22,6 +22,34 @@
         "command": "HIVE_MIGRATOR_DATABASE_URL=… HIVE_CONFIRM_ACTIVATION=APLICAR node scripts/hive/activate-logins.mjs --apply",
         "then": "las URLs quedan en ~/.ugo-hive/secrets con modo 600"
       }
+    },
+    {
+      "id": "activation",
+      "step": "activación verificada, transaccional y reversible",
+      "status": "READY",
+      "verifies_target": true,
+      "transactional": true,
+      "rollback_plan": true,
+      "rollback_command": true,
+      "auto_restore_on_failure": true
+    },
+    {
+      "id": "installer",
+      "step": "instalador y control del worker compatibles con sh/macOS y sin instalar nada",
+      "status": "READY",
+      "scripts": [
+        "scripts/hive/mac/install-local.sh",
+        "scripts/hive/mac/hive-worker.sh",
+        "scripts/hive/mac/observe.sh"
+      ],
+      "issues": []
+    },
+    {
+      "id": "paid_providers",
+      "step": "ningún proveedor de pago configurado",
+      "status": "VERIFIED",
+      "configured_keys": [],
+      "notes": []
     },
     {
       "id": "database",
@@ -41,7 +69,7 @@
       "status": "BLOCKED",
       "action": {
         "why": "No hay backend local configurado en esta máquina; el proveedor remoto sigue cerrado por política.",
-        "command": "HIVE_LOCAL_PROVIDER_URL=http://127.0.0.1:PORT HIVE_LOCAL_PROVIDER_APPROVED=APROBADO [HIVE_LOCAL_PROVIDER_SHAPE=openai] node scripts/hive/local-provider-check.mjs",
+        "command": "node scripts/hive/mac/detect-local-ai.mjs --probe   → luego: node scripts/hive/local-provider-check.mjs --deep",
         "note": "Con forma `openai` el backend debe añadir `cost: 0` a la respuesta; si no lo hace, no se aprueba."
       }
     },
@@ -110,7 +138,7 @@
     {
       "id": "provider",
       "why": "No hay backend local configurado en esta máquina; el proveedor remoto sigue cerrado por política.",
-      "command": "HIVE_LOCAL_PROVIDER_URL=http://127.0.0.1:PORT HIVE_LOCAL_PROVIDER_APPROVED=APROBADO [HIVE_LOCAL_PROVIDER_SHAPE=openai] node scripts/hive/local-provider-check.mjs",
+      "command": "node scripts/hive/mac/detect-local-ai.mjs --probe   → luego: node scripts/hive/local-provider-check.mjs --deep",
       "note": "Con forma `openai` el backend debe añadir `cost: 0` a la respuesta; si no lo hace, no se aprueba."
     },
     {
