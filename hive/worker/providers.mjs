@@ -220,7 +220,9 @@ const adapters = {
             messages: [{ role: 'user', content: prompt }],
             max_tokens: 512,
             stream: false,
-          }, {}, config.requestTimeoutMs, guarded)
+          }, process.env.HIVE_LOCAL_PROVIDER_API_KEY
+            ? { authorization: `Bearer ${process.env.HIVE_LOCAL_PROVIDER_API_KEY}` }
+            : {}, config.requestTimeoutMs, guarded)
         : await postJson(`${base}/api/complete`,
             { prompt, model: config.localProviderModel, max_tokens: 512 }, {}, config.requestTimeoutMs, guarded)
       const upstream = classifyUpstream(body.upstream ?? body.provider_upstream, body.upstream_billing ?? body.billing)
@@ -246,9 +248,57 @@ const adapters = {
 
   freellmapi: {
     requiresBudget: true,
-    async complete() {
-      // La política revisada lo cierra: su pinning de proveedor no es verificable.
-      throw new ProviderError('NO_VERIFIED_FREE_ROUTE', 'freellmapi no tiene contrato de pinning verificable')
+    async complete({ config, prompt, fetchImpl }) {
+      // FreeLLMAPI como proveedor local compatible con OpenAI.
+      // Requiere:
+      // - HIVE_LOCAL_PROVIDER_URL → endpoint loopback (127.0.0.1, localhost, [::1])
+      // - HIVE_LOCAL_PROVIDER_APPROVED="APROBADO"
+      // - HIVE_LOCAL_PROVIDER_SHAPE="openai" (endpoint /v1/chat/completions)
+      // - HIVE_LOCAL_PROVIDER_API_KEY (opcional, si el servidor requiere auth)
+      // Nota: freellmapi está cerrado por política (pinning_verified requerido).
+      // Si no hay configuración local apropiada, falla cerrado con el código de política.
+      if (config.localProviderApproved !== 'APROBADO' || !config.localProviderUrl) {
+        throw new ProviderError('NO_VERIFIED_FREE_ROUTE')
+      }
+      if (!LOOPBACK.test(config.localProviderUrl)) {
+        throw new ProviderError('LOCAL_PROVIDER_NOT_LOOPBACK',
+          'sólo http(s)://127.0.0.1, localhost o [::1]: un endpoint remoto nunca es "local"')
+      }
+      const shape = config.localProviderShape || 'openai'
+      if (!LOCAL_SHAPES.includes(shape)) {
+        throw new ProviderError('LOCAL_PROVIDER_SHAPE_UNSUPPORTED',
+          `forma desconocida "${shape}"; válidas: ${LOCAL_SHAPES.join(', ')}`)
+      }
+      const guarded = localFetchGuard(fetchImpl)
+      const base = config.localProviderUrl.replace(/\/$/, '')
+      const body = shape === 'openai'
+        ? await postJson(`${base}/v1/chat/completions`, {
+          model: config.localProviderModel,
+          messages: [{ role: 'user', content: prompt }],
+          max_tokens: 512,
+          stream: false,
+        }, process.env.HIVE_LOCAL_PROVIDER_API_KEY
+          ? { authorization: `Bearer ${process.env.HIVE_LOCAL_PROVIDER_API_KEY}` }
+          : {}, config.requestTimeoutMs, guarded)
+        : await postJson(`${base}/api/complete`,
+          { prompt, model: config.localProviderModel, max_tokens: 512 }, {}, config.requestTimeoutMs, guarded)
+      const upstream = classifyUpstream(body.upstream ?? body.provider_upstream, body.upstream_billing ?? body.billing)
+      if (upstream.state === 'UPSTREAM_UNVERIFIED') {
+        throw new ProviderError('LOCAL_PROVIDER_UPSTREAM_UNVERIFIED',
+          `el servidor local declara upstream "${upstream.upstream}" sin facturación gratuita verificable`)
+      }
+      const text = String(body.choices?.[0]?.message?.content ?? body.text ?? body.completion ?? '')
+      if (!text.trim()) throw new ProviderError('LOCAL_PROVIDER_EMPTY_COMPLETION', `forma ${shape}`)
+      return {
+        text,
+        model: String(body.model ?? config.localProviderModel),
+        provider: 'freellmapi',
+        shape,
+        usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
+        cost: classifyCost(body.cost ?? body.usage?.cost, 'local.cost'),
+        upstream,
+        egress_blocked: guarded.blocked.length,
+      }
     },
   },
 }

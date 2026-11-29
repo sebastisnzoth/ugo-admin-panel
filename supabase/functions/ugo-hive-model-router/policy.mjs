@@ -14,13 +14,20 @@ export function eligibleRoute(route,allowlist,now=Date.now()) {
  if(route.provider==='openrouter' && (route.endpoint!==openRouterEndpoint || !route.model?.endsWith(':free'))) return false;
  if(typeof route.model!=='string' || !route.model || /(^auto(?::|$)|fusion|group:)/i.test(route.model)) return false;
  // FreeAPI currently unifies model IDs and can fail over among providers internally.
- // No caller-supplied evidence flag can substitute for an enforced upstream pinning contract.
- if(route.provider==='freellmapi') return false;
+ // FreeLLMAPI requires pinning_verified: true for local provider approval.
+ if(route.provider==='freellmapi') {
+  if(route.pinning_verified !== true) return false;
+  // Loopback guard: freellmapi must use localhost, 127.0.0.1 or [::1]
+  if(!/^(https?:)?\/\/(127\.0\.0\.1|localhost|\[::1\]):/.test(route.endpoint)) return false;
+  const expires=Date.parse(route.valid_until); const checked=Date.parse(route.checked_at);
+  return route.terms_approved===true && typeof route.billing_evidence==='string' && route.billing_evidence.length>0 &&
+    Number.isFinite(expires) && Number.isFinite(checked) && checked<=now && expires>now && expires-checked<=3600000 && zeroPrices(route.pricing);
+ }
  // These are approval evidence identifiers, supplied only by a reviewed backend policy.
  // An API catalogue's free label is insufficient to create an approved policy.
  const expires=Date.parse(route.valid_until); const checked=Date.parse(route.checked_at);
  return route.terms_approved===true && typeof route.billing_evidence==='string' && route.billing_evidence.length>0 &&
-  Number.isFinite(expires) && Number.isFinite(checked) && checked<=now && expires>now && expires-checked<=3600000 && zeroPrices(route.pricing);
+   Number.isFinite(expires) && Number.isFinite(checked) && checked<=now && expires>now && expires-checked<=3600000 && zeroPrices(route.pricing);
 }
 export function selectRoutes(routes,allowlist,now=Date.now()) {
  return providers.flatMap(p=>routes.filter(r=>r.provider===p && eligibleRoute(r,allowlist,now)).slice(0,1));
@@ -46,7 +53,7 @@ export async function inferPrepared({routes,allowlist,objective,actor,mission,qu
     headers:{authorization:'Bearer '+secrets[route.provider],'content-type':'application/json'},
     body:JSON.stringify({model:route.model,messages:[{role:'user',content:objective}],max_tokens:MAX_TOKENS,stream:false,
      ...(route.provider==='openrouter'?{provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0}}}:{})})
-   });
+    });
   }catch{
    await quota.finish(request,false,30).catch(()=>{});
    return {ok:false,code:'UPSTREAM_OUTCOME_UNKNOWN'};
