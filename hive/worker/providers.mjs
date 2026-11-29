@@ -220,7 +220,7 @@ const adapters = {
             messages: [{ role: 'user', content: prompt }],
             max_tokens: 512,
             stream: false,
-          }, {}, config.requestTimeoutMs, guarded)
+          }, config.localProviderApiKey ? { authorization: `Bearer ${config.localProviderApiKey}` } : {}, config.requestTimeoutMs, guarded)
         : await postJson(`${base}/api/complete`,
             { prompt, model: config.localProviderModel, max_tokens: 512 }, {}, config.requestTimeoutMs, guarded)
       const upstream = classifyUpstream(body.upstream ?? body.provider_upstream, body.upstream_billing ?? body.billing)
