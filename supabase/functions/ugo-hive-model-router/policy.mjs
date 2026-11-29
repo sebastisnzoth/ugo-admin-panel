@@ -18,7 +18,7 @@ export function eligibleRoute(route,allowlist,now=Date.now()) {
  if(route.provider==='freellmapi') {
   if(route.pinning_verified !== true) return false;
   // Loopback guard: freellmapi must use localhost, 127.0.0.1 or [::1]
-  if(!/^(https?:)?\/\/(127\.0\.0\.1|localhost|\[::1\]):/.test(route.endpoint)) return false;
+  if(!/^(https?:)?\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{2,5})?$/.test(route.endpoint)) return false;
   const expires=Date.parse(route.valid_until); const checked=Date.parse(route.checked_at);
   return route.terms_approved===true && typeof route.billing_evidence==='string' && route.billing_evidence.length>0 &&
     Number.isFinite(expires) && Number.isFinite(checked) && checked<=now && expires>now && expires-checked<=3600000 && zeroPrices(route.pricing);

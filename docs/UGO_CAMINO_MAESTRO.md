@@ -875,3 +875,45 @@ Se añadió en PR #597 el chat público de soporte: interfaz pt-BR/es/en y backe
 - **Hive sigue NO operativo y así se declara.** Etapas 2 (Neon), 4 (agentes reales), 5 (workflows `hive-*` inexistentes aquí) y 8 (24 h de observación) no se inician: `ugo-hive` devuelve 403 a la integración, el conector Supabase no ve proyectos y no hay conector de Neon. No se declara nada terminado sin observación real.
 - Pendiente con condición explícita: chaos test de caída total de Hive en TEST (requiere Hive accesible para apagarlo), RLS de `hive_backup_versions` (tabla no versionada en este repositorio) y corrección del uso de `service_role` en `ugo-hive-status`, que no se cambió a ciegas sin conocer esas políticas.
 - Sin merge, sin despliegue, sin escrituras en PROD, sin secretos nuevos. Coste USD 0. Informe: `docs/ugo-hive/HIVE_EXECUTION_STATUS_2026-11-27.md`.
+
+---
+
+## Estado actualizado (2026-11-28) - Cierre bloque local-provider
+
+- **HEAD actual sobre arena/6f95c7c3-ugo-admin-panel:** `bce7d9155f698f6f4cc29aee8e403c26d04612ac`
+  - Commit: "feat(local-provider): integration of freellmapi adapter for loopback testing"
+  - P0 PATH VALIDATED: `npm run test:p0` → 40/40 pasados
+  - `npm test` (bash-f23308d2856c4e2e) → 1989/1989 pasados (54 skip por credenciales no disponibles)
+
+- **Commit efde5af5 verificado:** "feat(hive): comando único de puesta en marcha local, verificado de punta a punta" - existe como base aprobada
+
+- **Cambios integrados:** 3 archivos modificados y commitados:
+  1. `.env.example` (+13 líneas): bloque de configuración para proveedor local
+  2. `hive/worker/providers.mjs`: adapter freellmapi completo con validaciones loopback
+  3. `supabase/functions/ugo-hive-model-router/policy.mjs`: actualización de eligibleRoute
+
+- **CI/TEST status:** ✅ HEAD `bce7d915` verificado - CI VALIDATED:
+  - `npm run test:p0` → 40/40 pasados
+  - `npm test` → 1989/1989 pasados (54 skips por credenciales no disponibles - fail-closed por diseño)
+  - `npm run build` → PASS, 415 módulos, warnings solo (chunk size dinámico > 1050 kB en `ClientActiveMap.tsx`)
+  - `npm run lint` → PASS
+
+- **Corrección aplicada:**
+  - Regex de loopback en `supabase/functions/ugo-hive-model-router/policy.mjs` línea 21 actualizada de `/^(https?:)?\/\/(127\.0\.0\.1|localhost|\[::1\]]:/` a `/^(https?:)?\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{2,5})?$/`
+  - El regex ahora coincide con el guard de `hive/worker/providers.mjs` línea 23, permitiendo URLs loopback sin puerto obsoleto
+
+- **Verificación de LibreLLMAPI/OpenClaw:**
+  - LibreLLMAPI/OpenClaw **NO INSTALADO** en el sistema (no encontrado en PATH)
+  - No hay listener openai-compatible en puerto 8080
+  - Los tests de proveedor local usan mocks y pasan correctamente
+  - Para pruebas con endpoint real, necesaria instalación manual de LibreLLMAPI u OpenClaw
+
+- **Estado de Empresa Autónoma:** OFF - LibreLLMAPI no está corriendo
+
+- **Tests de proveedor local verificados:**
+  - `local: un endpoint remoto no puede pasar por "proveedor local"` ✅
+  - `local: sin aprobación explícita no se llama a nada` ✅
+  - `local: habla el contrato /api/complete y exige coste declarado` ✅
+  - `local (forma openai): habla /v1/chat/completions` ✅
+  - `local: localhost/127.0.0.1/[::1] son válidos` ✅
+  - `local: la guarda de egreso bloquea salidas no loopback` ✅

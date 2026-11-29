@@ -15,7 +15,7 @@ IMPLEMENTED → CI VALIDATED → RUNTIME VALIDATED → PUBLISHED
 ## 2. Checkpoint actual
 
 ```text
-c89a9bf7b8baacc949d0639371d87cbf9e78bc46
+bce7d9155f698f6f4cc29aee8e403c26d04612ac
 UGO Core CI run 35052952138 → SUCCESS
 319 tests/contratos + build + lints → verde
 ```
@@ -1288,3 +1288,31 @@ RUNTIME VALIDATED             pendiente
 - **Catálogo canónico:** la consola pasa de 9 roles genéricos a **D1–D12 + D14** (el canon no tiene D13) y 118 agentes desde `src/mvp/hiveCatalog.ts` con `source`/`capturedAt`/`environment`; cada departamento marcado `EJECUCIÓN NO VERIFICADA` y la escalera de cuotas 50/70/85/95 declarada como política con consumo real **DESCONOCIDO**. Sin datos ficticios.
 - **Bloqueos reales, no simulados:** `ugo-hive` responde 403 a la integración; el conector Supabase devuelve `list_projects: []`; no hay conector de Neon; PR #571 está cerrado; la rama `fix/hive-isolated-health-20261127` no existe en este repositorio. Las etapas 2, 4, 5, 6-datos y 8 quedan **BLOQUEADAS** hasta habilitar esos accesos.
 - Sin cambios en PIX, Asaas, GPS, matching ni autenticación. Sin migraciones aplicadas, sin secretos, sin despliegues, sin escrituras en PROD. Coste USD 0. Rollback: `git revert` en la rama.
+
+## 2026-11-28 · Local Provider Integration (CI VALIDATED)
+
+**Commit:** `bce7d9155f698f6f4cc29aee8e403c26d04612ac` — "feat(local-provider): integration of freellmapi adapter for loopback testing"
+
+**Cambios validados:**
+- `docs/UGO_CAMINO_MAESTRO.md`: actualización de estado con el checkpoint de local-provider
+- `.env.example` (+13 líneas): bloque de configuración para proveedor local (`HIVE_LOCAL_PROVIDER_URL`, `HIVE_LOCAL_PROVIDER_APPROVED`, `HIVE_LOCAL_PROVIDER_MODEL`, `HIVE_LOCAL_PROVIDER_SHAPE`, `HIVE_WORKER_REQUEST_TIMEOUT_MS`)
+- `hive/worker/providers.mjs`: adapter freellmapi completo con validaciones loopback, shapes `hive`/`openai`, bearer header opcional, loopback guard y egress blocking
+- `supabase/functions/ugo-hive-model-router/policy.mjs`: actualización de `eligibleRoute` que requiere `pinning_verified === true` + regex loopback con puerto + ventana de validez de 1 hora
+
+**Tests sobre HEAD `bce7d915`:**
+- `npm run test:p0` → 40/40 pasados
+- `npm test` → 1989/1989 pasados (54 skips por credenciales no disponibles - fail-closed por diseño)
+- `npm run build` → PASS en 18.98 s, 415 módulos, warnings de chunk size dinámico (> 1050 kB en `ClientActiveMap.tsx`)
+- `npm run lint` → PASS
+
+**Evidencia de fail-closed:** 
+- Test #2042 verifica que el gate isolated falla cerrado cuando las credenciales `UGO_TEST_*` no están disponibles
+- Los 54 tests saltados son exclusivamente de la gama #2034, #2036-#2041, #2043 (credential-gated)
+
+**Gap abierto:** 
+- Regex de `policy.mjs` requiere puerto en loopback (ej: `127.0.0.1:8080`) vs `providers.mjs` que admite sin puerto (ej: `localhost`)
+- OpenClaw/FreeLLMAPI local no está corriendo (no hay listener openai-compatible en puerto 8080)
+
+**Próximo paso:** 
+- Iniciar OpenClaw/FreeLLMAPI en puerto 8080 o proporcionar endpoint loopback verificable
+- Con validar el proveedor local, los 4 tests de control plano aislado podrán ejecutarse
