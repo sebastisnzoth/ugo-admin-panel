@@ -25,6 +25,7 @@ WORKDIR /app
 # Sólo lo necesario para este servicio (sin node_modules de la app).
 COPY --chown=hive:hive hive/console-api/ ./hive/console-api/
 COPY --chown=hive:hive hive/worker/config.mjs ./hive/worker/config.mjs
+COPY --chown=hive:hive hive/worker/db.mjs ./hive/worker/db.mjs
 COPY --chown=hive:hive package.json ./package.json
 
 USER hive
