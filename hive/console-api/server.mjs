@@ -102,11 +102,10 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     }
     if (origin && !originSet.has(origin)) return reply(req, res, 403, { code: 'ORIGIN_DENIED' })
     if (req.method !== 'GET') return reply(req, res, 405, { code: 'METHOD_NOT_ALLOWED' })
-    if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
-
     if (url.pathname === '/healthz') {
       return reply(req, res, 200, { ok: true, service: 'ugo-hive-console-api', environment: 'TEST' })
     }
+    if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
     if (url.pathname !== '/api/hive/snapshot') return reply(req, res, 404, { code: 'NOT_FOUND' })
 
     const header = req.headers.authorization || ''
