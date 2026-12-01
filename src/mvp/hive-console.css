@@ -42,3 +42,23 @@
 .ugo-hive-plan-tasks li strong{color:#fff}
 .ugo-hive-plan-tasks li span{color:#9fb4d0;margin-right:6px}
 @media(max-width:600px){.ugo-hive-plan{padding:12px}.ugo-hive-order{padding:12px}}
+
+/* Autorización y despacho del plan: el estado se lee en texto, no en color. */
+.ugo-hive-plan-gate-box{display:grid;gap:10px;border-top:1px solid #475a78;padding-top:12px;margin-top:4px}
+.ugo-hive-plan-gate-box h4{margin:0;font-size:15px;color:#f2f6ff}
+.ugo-hive-plan-gate-box p{margin:0;font-size:13px;color:#c9d7ea}
+.ugo-hive-plan-authorized{color:#bbf7d0 !important;font-weight:600}
+.ugo-hive-plan-unauthorized{color:#fcd34d !important;font-weight:600}
+.ugo-hive-plan-gate-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.ugo-hive-plan-gate-fields label{display:grid;gap:4px;font-size:12px;color:#b9cbe4}
+.ugo-hive-plan-gate-fields input{background:#0f1c30;border:1px solid #50617a;border-radius:8px;padding:8px 10px;color:#f8fafc;font-size:13px;width:100%;box-sizing:border-box}
+.ugo-hive-plan-readiness{display:grid;gap:8px}
+.ugo-hive-plan-readiness-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;background:#12203a;border-left:3px solid #64748b;border-radius:8px;padding:8px 10px;font-size:12px;color:#dbe6f6}
+.ugo-hive-plan-readiness-row[data-state=READY]{border-left-color:#4ade80}
+.ugo-hive-plan-readiness-row[data-state=WAITING_DEPENDENCY]{border-left-color:#fbbf24}
+.ugo-hive-plan-readiness-row[data-state=BLOCKED_BY_FAILURE]{border-left-color:#f87171}
+.ugo-hive-plan-readiness-row small{color:#b9cbe4}
+.ugo-hive-plan-note{color:#bbf7d0 !important}
+.ugo-hive-plan-error{color:#fecaca !important;background:#3b1519;border:1px solid #7f1d1d;border-radius:8px;padding:6px 10px}
+.ugo-hive-plan button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){.ugo-hive-plan-readiness-row{grid-template-columns:1fr}}

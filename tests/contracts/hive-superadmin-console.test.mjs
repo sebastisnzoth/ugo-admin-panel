@@ -46,3 +46,22 @@ test('console renders the canonical 13 departments from a single provenance-tagg
  // The UI must not carry its own department counts: the catalog is the only source.
  assert.doesNotMatch(consoleCode,/agents:\s*\d+/)
 })
+
+test('Hive stage 8: autorizar y despachar se hace por la API autenticada, nunca en el cliente',()=>{
+ // Las tres rutas existen y se nombran explícitamente (sin interpolar ruta).
+ for(const path of ['/api/hive/plans/authorize','/api/hive/plans/revoke','/api/hive/plans/dispatch'])assert.ok(consoleCode.includes(path),path)
+ // El usuario jamás viaja en el cuerpo: lo pone el verificador del servidor.
+ assert.doesNotMatch(consoleCode,/approved_by:\s*user[A-Za-z]*\s*\.\s*id/)
+ assert.doesNotMatch(consoleCode,/requestPlanAction\([^)]*user_id/)
+ // El botón de despacho está deshabilitado sin autorización y sin tarea READY.
+ assert.match(consoleCode,/ready!=='READY'/)
+ assert.match(consoleCode,/plan\.authorization\?\.mode!=='EXECUTE_APPROVED'/)
+ // Autorizar exige identificador y motivo; no hay ruta "autoaprobar".
+ assert.match(consoleCode,/authorizer\.trim\(\)\.length<8/)
+ assert.match(consoleCode,/reason\.trim\(\)\.length<8/)
+ assert.doesNotMatch(consoleCode,/autoApprove|auto_approve|forceAuthorize/i)
+ // El copy de la puerta está en los tres idiomas, fuera del JSX.
+ const planCopy=fs.readFileSync(root+'hivePlanCopy.ts','utf8')
+ for(const key of ['authorizeTitle','authorizeHint','authorizer','reason','authorize','revoke','dispatch','gateOff','notExecutedYet'])assert.ok(planCopy.includes(key+':'),key)
+ for(const locale of ["'pt-BR'","es","en"])assert.ok(planCopy.includes(locale))
+})

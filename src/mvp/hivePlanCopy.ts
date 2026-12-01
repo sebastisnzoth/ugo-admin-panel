@@ -31,6 +31,27 @@ export type PlanCopy = {
   refreshPaused: string
   planSaved: string
   idempotencyConflict: string
+  authorizeTitle: string
+  authorizeHint: string
+  authorizer: string
+  reason: string
+  authorize: string
+  revoke: string
+  dispatch: string
+  dispatchReady: string
+  dispatchWaiting: string
+  dispatched: string
+  completed: string
+  blockedByFailure: string
+  blockedAgent: string
+  authorizationRequired: string
+  executionDisabled: string
+  authorizing: string
+  authorizeDone: string
+  revokeDone: string
+  dispatchDone: string
+  gateOff: string
+  notExecutedYet: string
 }
 
 const pt: PlanCopy = {
@@ -57,6 +78,27 @@ const pt: PlanCopy = {
   refreshPaused: 'Atualização pausada. Consulte novamente.',
   planSaved: 'Plano persistido',
   idempotencyConflict: 'A mesma solicitação já existe com outro texto',
+  authorizeTitle: 'Autorização de execução',
+  authorizeHint: 'A execução exige uma autorização humana registrada. Um plano bloqueado não pode ser autorizado.',
+  authorizer: 'Autorizador (identificador)',
+  reason: 'Motivo',
+  authorize: 'Autorizar execução',
+  revoke: 'Revogar',
+  dispatch: 'Despachar tarefa',
+  dispatchReady: 'Pronta para despachar',
+  dispatchWaiting: 'Aguardando dependências',
+  dispatched: 'Despachada',
+  completed: 'Concluída',
+  blockedByFailure: 'Bloqueada por falha anterior',
+  blockedAgent: 'Agente não operativo',
+  authorizationRequired: 'Autorização necessária',
+  executionDisabled: 'Execução de planos desativada no servidor',
+  authorizing: 'Registrando…',
+  authorizeDone: 'Autorização registrada',
+  revokeDone: 'Autorização revogada',
+  dispatchDone: 'Tarefa encolada',
+  gateOff: 'A execução continua desligada neste ambiente até uma decisão humana explícita.',
+  notExecutedYet: 'Nenhuma tarefa foi executada por este plano.',
 }
 
 const es: PlanCopy = {
@@ -83,6 +125,27 @@ const es: PlanCopy = {
   refreshPaused: 'Actualización pausada. Consultá nuevamente.',
   planSaved: 'Plan persistido',
   idempotencyConflict: 'La misma solicitud ya existe con otro texto',
+  authorizeTitle: 'Autorización de ejecución',
+  authorizeHint: 'La ejecución exige una autorización humana registrada. Un plan bloqueado no puede autorizarse.',
+  authorizer: 'Autorizador (identificador)',
+  reason: 'Motivo',
+  authorize: 'Autorizar ejecución',
+  revoke: 'Revocar',
+  dispatch: 'Despachar tarea',
+  dispatchReady: 'Lista para despachar',
+  dispatchWaiting: 'Esperando dependencias',
+  dispatched: 'Despachada',
+  completed: 'Completada',
+  blockedByFailure: 'Bloqueada por un fallo previo',
+  blockedAgent: 'Agente no operativo',
+  authorizationRequired: 'Autorización necesaria',
+  executionDisabled: 'Ejecución de planes desactivada en el servidor',
+  authorizing: 'Registrando…',
+  authorizeDone: 'Autorización registrada',
+  revokeDone: 'Autorización revocada',
+  dispatchDone: 'Tarea encolada',
+  gateOff: 'La ejecución sigue apagada en este entorno hasta una decisión humana explícita.',
+  notExecutedYet: 'Ninguna tarea fue ejecutada por este plan.',
 }
 
 const en: PlanCopy = {
@@ -109,6 +172,27 @@ const en: PlanCopy = {
   refreshPaused: 'Refresh paused. Check again.',
   planSaved: 'Plan persisted',
   idempotencyConflict: 'The same request already exists with different text',
+  authorizeTitle: 'Execution authorization',
+  authorizeHint: 'Execution requires a recorded human authorization. A blocked plan cannot be authorized.',
+  authorizer: 'Authorizer (identifier)',
+  reason: 'Reason',
+  authorize: 'Authorize execution',
+  revoke: 'Revoke',
+  dispatch: 'Dispatch task',
+  dispatchReady: 'Ready to dispatch',
+  dispatchWaiting: 'Waiting for dependencies',
+  dispatched: 'Dispatched',
+  completed: 'Completed',
+  blockedByFailure: 'Blocked by an earlier failure',
+  blockedAgent: 'Agent not operative',
+  authorizationRequired: 'Authorization required',
+  executionDisabled: 'Plan execution disabled on the server',
+  authorizing: 'Recording…',
+  authorizeDone: 'Authorization recorded',
+  revokeDone: 'Authorization revoked',
+  dispatchDone: 'Task enqueued',
+  gateOff: 'Execution stays off in this environment until an explicit human decision.',
+  notExecutedYet: 'No task has been executed from this plan.',
 }
 
 export const PLAN_COPY: { 'pt-BR': PlanCopy; es: PlanCopy; en: PlanCopy } = { 'pt-BR': pt, es, en }

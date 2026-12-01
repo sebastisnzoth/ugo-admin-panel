@@ -104,7 +104,7 @@ export function HiveConsole(){
  const chat=chatCopy(locale)
  const ui=locale.startsWith('pt')?{title:'Ordens TEST · Direção executiva',hint:'Análise textual experimental. Uma ordem por dia UTC. Custo e consumo total não verificados.',send:'Enviar ordem',refresh:'Atualizar ordens',empty:'Nenhuma ordem enviada.',wait:'Enviando…',error:'Não foi possível concluir',ready:'ORDENS TEST DISPONÍVEIS',unavailable:'ORDENS TEST INDISPONÍVEIS',placeholder:'Descreva a tarefa de análise'}:locale.startsWith('es')?{title:'Órdenes TEST · Dirección ejecutiva',hint:'Análisis textual experimental. Una orden por día UTC. Coste y consumo total no verificados.',send:'Enviar orden',refresh:'Actualizar órdenes',empty:'Sin órdenes enviadas.',wait:'Enviando…',error:'No se pudo completar',ready:'ÓRDENES TEST DISPONIBLES',unavailable:'ÓRDENES TEST NO DISPONIBLES',placeholder:'Describe la tarea de análisis'}:{title:'TEST orders · Executive direction',hint:'Experimental text analysis. One order per UTC day. Total cost and usage unverified.',send:'Send order',refresh:'Refresh orders',empty:'No submitted orders.',wait:'Sending…',error:'Request unsuccessful',ready:'TEST ORDERS AVAILABLE',unavailable:'TEST ORDERS UNAVAILABLE',placeholder:'Describe the analysis task'}
  type Order={id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string;independent_review?:{evaluator_version:string;reviewed_at:string;evaluation:{functional_status:string;controls?:number;reasons?:string[];method?:string}}|null;evaluation?:{functional_status?:string|null;judge_version?:string|null;functional_review?:{profile?:string;controls?:number;reasons?:string[];contract_coverage?:boolean}|null;context_records?:{key:string;revision:number}[]|null;specialist_tokens?:number|null;acceptance_profile?:string|null;quality_evidence?:{criteria_present?:boolean;numbered_controls?:number;requires_independent_review?:boolean}|null;delegation_verified?:boolean|null;lead_tokens?:number|null;cache_read_tokens?:number|null;accounting_status?:string|null;cost_policy?:string|null;cost_usd?:number|null;context_version?:string|null}|null}
- type Plan={request_id:string;prompt:string;created_at:string;plan:{version:string;mode:string;status:string;execution_authorized:false;tasks:{task_key:string;department_id:number;agent_key:string;catalog_state:string;depends_on:string[];profile?:{key:string;revision:number}|null;status:string}[]}}
+ type Plan={request_id:string;prompt:string;created_at:string;authorization?:{mode:string;approved_by?:string}|null;readiness?:{task_key:string;state:string}[]|null;plan:{version:string;mode:string;status:string;execution_authorized:false;tasks:{task_key:string;department_id:number;agent_key:string;catalog_state:string;depends_on:string[];profile?:{key:string;revision:number}|null;status:string}[]}}
  const[plans,setPlans]=useState<Plan[]>([])
  const[planBusy,setPlanBusy]=useState(false)
  const[planError,setPlanError]=useState('')
@@ -128,8 +128,43 @@ export function HiveConsole(){
   if(!response.ok)throw new Error(typeof result.code==='string'?result.code:'ORDER_UNAVAILABLE')
   return result
  }
+ // Acción de plan (autorizar, revocar, despachar). El cuerpo NO lleva usuario —lo pone el
+ // verificador del servidor— y el motivo es obligatorio porque una autorización sin motivo
+ // no es una autorización. Cualquier código de estado del servidor se propaga tal cual.
+ const requestPlanAction=async(path:string,body:{request_id:string;approved_by?:string;reason?:string;task_key?:string})=>{
+  const {data}=await supabase.auth.getSession()
+  const token=data.session?.access_token
+  if(!token||!HIVE_CONSOLE_ENDPOINT)throw new Error('AUTH_REQUIRED')
+  const response=await fetch(HIVE_CONSOLE_ENDPOINT+path,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000),cache:'no-store',redirect:'error'})
+  const result=await response.json()
+  if(!response.ok)throw new Error(typeof result.code==='string'?result.code:'ORDER_UNAVAILABLE')
+  return result
+ }
  const refreshPlans=async()=>{try{const result=await requestOrders('GET',undefined,'plans');if(result.environment!=='TEST'||!Array.isArray(result.plans))throw new Error('INVALID_PLAN');setPlans(result.plans);setPlanError('')}catch(e){setPlanError(e instanceof Error?e.message:'UNAVAILABLE')}}
  const submitPlan=async()=>{if(planBusy||!message.trim())return;setPlanBusy(true);setPlanError('');const id=planRequestId||crypto.randomUUID();setPlanRequestId(id);try{await requestOrders('POST',{request_id:id,prompt:message.trim()},'plans');setPlanRequestId('');await refreshPlans()}catch(e){setPlanError(e instanceof Error?e.message:'UNAVAILABLE')}finally{setPlanBusy(false)}}
+ // ── Etapa 8 · autorización y despacho ────────────────────────────────────────────────────
+ // `authorizations` viene de la propia lista de planes (el servidor ya la expone) y NUNCA se
+ // infiere: si el servidor no dice que hay autorización, la consola muestra "autorización
+ // necesaria" aunque el plan parezca listo.
+ const[authorizer,setAuthorizer]=useState('')
+ const[reason,setReason]=useState('')
+ const[actionBusy,setActionBusy]=useState('')
+ const[actionError,setActionError]=useState('')
+ const[actionNote,setActionNote]=useState('')
+ const runPlanAction=async(kind:'authorize'|'revoke'|'dispatch',request:{request_id:string;task_key?:string})=>{
+  if(actionBusy)return
+  setActionBusy(kind+':'+request.request_id+':'+(request.task_key??''))
+  setActionError('');setActionNote('')
+  try{
+   const path=kind==='authorize'?'/api/hive/plans/authorize':kind==='revoke'?'/api/hive/plans/revoke':'/api/hive/plans/dispatch'
+   await requestPlanAction(path,{request_id:request.request_id,approved_by:authorizer.trim(),reason:reason.trim(),task_key:request.task_key})
+   setActionNote(kind==='authorize'?copy.authorizeDone:kind==='revoke'?copy.revokeDone:copy.dispatchDone)
+   await refreshPlans()
+  }catch(e){
+   const code=e instanceof Error?e.message:'UNAVAILABLE'
+   setActionError(code==='PLAN_EXECUTION_DISABLED'?copy.executionDisabled:code==='AUTHORIZATION_REQUIRED'?copy.authorizationRequired:code)
+  }finally{setActionBusy('')}
+ }
  const refreshOrders=async()=>{try{const data=await requestOrders('GET');if(data.environment!=='TEST'||!Array.isArray(data.orders))throw new Error('INVALID');setOrders(data.orders);setOrdersReady(true);setOrderError('')}catch(e){setOrdersReady(false);setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}}
  const submitOrder=async()=>{if(orderBusy||!ordersReady||!message.trim())return;setOrderBusy(true);setOrderError('');const id=requestId||crypto.randomUUID();setRequestId(id);try{await requestOrders('POST',{request_id:id,prompt:message.trim()});setMessage('');setRequestId('');await refreshOrders();setAttempt(n=>n+1)}catch(e){setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}finally{setOrderBusy(false)}}
  const[tab,setTab]=useState<Tab>('overview')
@@ -267,6 +302,39 @@ export function HiveConsole(){
         <div><span>{copy.profile}</span> {task.profile?task.profile.key+'@'+task.profile.revision:'—'}</div>
         <div><span>{copy.taskState}</span> {task.status}</div>
        </li>)}</ol>
+      <section className="ugo-hive-plan-gate-box">
+       <h4>{copy.authorizeTitle}</h4>
+       <p>{copy.authorizeHint}</p>
+       {plan.authorization?.mode==='EXECUTE_APPROVED'
+        ?<p className="ugo-hive-plan-authorized">{copy.authorizeDone} · {plan.authorization.approved_by??'—'}</p>
+        :<p className="ugo-hive-plan-unauthorized">{plan.authorization?.mode==='REVOKED'?copy.revokeDone:copy.authorizationRequired}</p>}
+       <div className="ugo-hive-plan-gate-fields">
+        <label htmlFor={'authorizer-'+plan.request_id}>{copy.authorizer}
+         <input id={'authorizer-'+plan.request_id} type="text" value={authorizer} maxLength={200} onChange={event=>setAuthorizer(event.target.value)} autoComplete="off"/>
+        </label>
+        <label htmlFor={'reason-'+plan.request_id}>{copy.reason}
+         <input id={'reason-'+plan.request_id} type="text" value={reason} maxLength={500} onChange={event=>setReason(event.target.value)} autoComplete="off"/>
+        </label>
+       </div>
+       <div className="ugo-hive-plan-actions">
+        <button type="button" disabled={Boolean(actionBusy)||authorizer.trim().length<8||reason.trim().length<8||plan.plan.status==='BLOCKED'} onClick={()=>void runPlanAction('authorize',{request_id:plan.request_id})}>{actionBusy==='authorize:'+plan.request_id+':'?copy.authorizing:copy.authorize}</button>
+        <button type="button" disabled={Boolean(actionBusy)||plan.authorization?.mode!=='EXECUTE_APPROVED'} onClick={()=>void runPlanAction('revoke',{request_id:plan.request_id})}>{copy.revoke}</button>
+       </div>
+       <div className="ugo-hive-plan-readiness">
+        {plan.plan.tasks.map(task=>{
+          const ready=plan.readiness?.find(row=>row.task_key===task.task_key)?.state
+          const label=ready==='READY'?copy.dispatchReady:ready==='WAITING_DEPENDENCY'?copy.dispatchWaiting:ready==='DISPATCHED'?copy.dispatched:ready==='COMPLETED'?copy.completed:ready==='BLOCKED_BY_FAILURE'?copy.blockedByFailure:ready==='BLOCKED_AGENT_NOT_OPERATIVE'||ready==='BLOCKED_AGENT_MISSING'?copy.blockedAgent:copy.notExecutedYet
+          return <div key={task.task_key} className="ugo-hive-plan-readiness-row" data-state={ready??'UNKNOWN'}>
+           <span>{task.task_key} · {task.agent_key}</span>
+           <small>{label}</small>
+           <button type="button" disabled={Boolean(actionBusy)||ready!=='READY'||plan.authorization?.mode!=='EXECUTE_APPROVED'||authorizer.trim().length<8||reason.trim().length<8} onClick={()=>void runPlanAction('dispatch',{request_id:plan.request_id,task_key:task.task_key})}>{copy.dispatch}</button>
+          </div>
+        })}
+       </div>
+       {actionNote?<p role="status" className="ugo-hive-plan-note">{actionNote}</p>:null}
+       {actionError?<p role="alert" className="ugo-hive-plan-error">{actionError}</p>:null}
+       <p className="ugo-hive-plan-gate">{copy.gateOff}</p>
+      </section>
      </article>)}</div>
    </section>
   </section>}
