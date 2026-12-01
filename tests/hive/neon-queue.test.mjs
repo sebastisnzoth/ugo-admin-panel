@@ -43,8 +43,10 @@ test('the schema is idempotent and its catalog is the canonical 13 departments',
     // 6 ajustes de la cola + los interruptores explícitos de etapa 8. La ejecución de planes
     // nace DESACTIVADA: aplicarla no autoriza nada por sí solo.
     const settings = await db.query(`select count(*)::int as n from hive.settings`)
-    assert.equal(settings.rows[0].n, 7)
+    assert.equal(settings.rows[0].n, 8)
     assert.equal((await db.query(`select value #>> '{}' as v from hive.settings where key = 'plan_execution_authorized'`)).rows[0].v, 'false')
+    // El interruptor de emergencia debe existir como fila: si no, apagarlo falla en silencio.
+    assert.equal((await db.query(`select value #>> '{}' as v from hive.settings where key = 'emergency_stop'`)).rows[0].v, 'false')
     // The destination gate records which project this database belongs to.
     assert.equal((await db.query(`select value from hive.meta where key='neon_project_id'`)).rows[0].value, 'dry-heart-24391962')
     // A non-empty base is never assumed: applying twice must not multiply the census.

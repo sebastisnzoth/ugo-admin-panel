@@ -107,6 +107,12 @@ declare
 begin
   if p_user is null or p_request is null or p_task is null then raise exception 'INVALID_REQUEST'; end if;
 
+  -- La parada de emergencia manda sobre cualquier autorización previa: si está activa no se
+  -- encola ni una tarea más. Se comprueba aquí, en el servidor, no en el cliente.
+  if (select (value #>> '{}')::boolean from hive.settings where key = 'emergency_stop') then
+    raise exception 'STOPPED';
+  end if;
+
   select * into v_plan from hive.department_plans
    where requested_by = p_user and request_id = p_request;
   if v_plan.request_id is null then raise exception 'PLAN_NOT_FOUND'; end if;
@@ -188,4 +194,13 @@ grant execute on function hive.console_dispatch_plan_task(uuid, uuid, text) to h
 -- humana separada (hive.settings.plan_execution_authorized = true), no un efecto del deploy.
 insert into hive.settings(key, value)
 values ('plan_execution_authorized', 'false'::jsonb)
+on conflict (key) do nothing;
+
+-- El interruptor de emergencia se DECLARA. El worker ya lo trata como "ausente = false", pero
+-- un `update hive.settings set value='true' where key='emergency_stop'` sobre una fila que no
+-- existe afecta a cero filas y falla en silencio: es exactamente el tipo de parada que no
+-- puede depender de que alguien recuerde hacer un INSERT. También permite mostrarlo en la
+-- consola sin inventar el valor.
+insert into hive.settings(key, value, note)
+values ('emergency_stop', 'false'::jsonb, 'Parada de emergencia nivel 2 (base). true = no se ejecuta nada.')
 on conflict (key) do nothing;

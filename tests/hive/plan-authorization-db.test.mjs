@@ -31,6 +31,14 @@ const psql = (sql, { as = 'postgres', password = null } = {}) => {
   return { ok: result.status === 0, out: (result.stdout || '').trim(), err: (result.stderr || '').trim() }
 }
 const asWriter = sql => psql(sql, { as: WRITER, password: WRITER_PASSWORD })
+// Para mutaciones de preparación: si fallan, la prueba debe romper aquí y no más adelante con
+// un mensaje engañoso (un UPDATE silencioso dejó a D8 sin terminar y el fallo apareció como
+// "dependencia pendiente", que era el síntoma y no la causa).
+const must = sql => {
+  const result = psql(sql)
+  assert.ok(result.ok, `SETUP_FAILED: ${result.err || result.out} :: ${sql.slice(0, 120)}`)
+  return result
+}
 const asReader = sql => psql(sql, { as: READER, password: READER_PASSWORD })
 const sqlLiteral = text => `$t$${text}$t$`
 
@@ -78,7 +86,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.match(disabled.err, /PLAN_EXECUTION_DISABLED/)
 
   // 3 · Un autorizador anónimo no vale aunque el interruptor esté encendido.
-  psql(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
+  must(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
   const anonymous = asWriter(`select hive.console_authorize_plan('${user}'::uuid, '${request}'::uuid, 'x', 'motivo suficiente')`)
   assert.equal(anonymous.ok, false)
   assert.match(anonymous.err, /AUTHORIZER_REQUIRED/)
@@ -100,9 +108,14 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.equal(psql(`select state from hive.agents where agent_key = 'finance-agent'`).out, 'REGISTERED')
 
   // 7 · Activación EXPLÍCITA de los dos agentes sin dependencias (acto humano aparte).
-  psql(`select hive.activate_agent('finance-agent', true)`)
-  psql(`select hive.activate_agent('software-engineering-agent', true)`)
+  must(`select hive.activate_agent('finance-agent', true)`)
   assert.equal(psql(`select state from hive.agents where agent_key = 'finance-agent'`).out, 'OPERATIVE')
+  // La política del paquete limita a UN agente operativo a la vez (max_operative_agents = 1).
+  // Se comprueba el límite en vez de saltarlo: ejecutar el plan completo exige una decisión
+  // humana aparte, y esta prueba no la toma.
+  const second = psql(`select hive.activate_agent('software-engineering-agent', true)`)
+  assert.equal(second.ok, false, 'el límite de agentes operativos debe frenar la segunda activación')
+  assert.match(second.err, /OPERATIVE_LIMIT_REACHED/)
 
   // 8 · Ahora sí se encola D7, con clave determinista, y repetirlo no duplica.
   const dispatched = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
@@ -120,7 +133,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.match(pending.err, /DEPENDENCY_PENDING/)
 
   // 10 · Dependencia fallida → se bloquea, no se "sigue igual".
-  psql(`update hive.jobs set state = 'FAILED' where idempotency_key = 'plan:${request}:D7'`)
+  must(`update hive.jobs set state = 'FAILED' where idempotency_key = 'plan:${request}:D7'`)
   const blocked = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
   assert.equal(blocked.ok, false)
   assert.match(blocked.err, /DEPENDENCY_FAILED/)
@@ -135,7 +148,30 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.equal(foreignUser.ok, false)
   assert.match(foreignUser.err, /PLAN_NOT_FOUND/)
 
-  // 13 · Revocar impide volver a despachar, sin borrar la historia.
+  // 13 · Parada de emergencia: manda sobre la autorización vigente.
+  // D7 sí se encoló y se marca terminada. D8 nunca se encoló (su agente no está operativo),
+  // así que no existe un trabajo que marcar: fabricarlo aquí sería falsificar evidencia.
+  must(`update hive.jobs set state = 'SUCCEEDED', finished_at = now() where idempotency_key = 'plan:${request}:D7'`)
+  assert.equal(psql(`select state from hive.jobs where idempotency_key = 'plan:${request}:D7'`).out, 'SUCCEEDED')
+  assert.equal(psql(`select count(*) from hive.jobs where idempotency_key = 'plan:${request}:D8'`).out, '0')
+  // La parada de emergencia se comprueba ANTES que las dependencias: manda sobre todo.
+  must(`insert into hive.jobs (idempotency_key, prompt, state) values ('plan:${request}:D8', 'p', 'QUEUED')`)
+  must(`update hive.jobs set state = 'SUCCEEDED', finished_at = now() where idempotency_key = 'plan:${request}:D8'`)
+  // La fila existe desde la migración: un UPDATE sobre una fila inexistente afectaría a 0
+  // filas y dejaría la parada "activada" sólo en la cabeza de quien la pidió.
+  must(`update hive.settings set value = 'true'::jsonb where key = 'emergency_stop'`)
+  assert.equal(psql(`select value #>> '{}' from hive.settings where key = 'emergency_stop'`).out, 'true')
+  try {
+    const stopped = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
+    assert.equal(stopped.ok, false, 'con la parada de emergencia activa no se encola nada')
+    assert.match(stopped.err, /STOPPED/)
+    // La autorización sigue vigente: lo que frena es el interruptor, no una revocación.
+    assert.equal(psql(`select mode from hive.plan_authorization where request_id = '${request}'`).out, 'EXECUTE_APPROVED')
+  } finally {
+    must(`update hive.settings set value = 'false'::jsonb where key = 'emergency_stop'`)
+  }
+
+  // 14 · Revocar impide volver a despachar, sin borrar la historia.
   const revoked = asWriter(`select hive.console_revoke_plan('${user}'::uuid, '${request}'::uuid, 'superadmin-ugo', 'parada solicitada por el fundador')`)
   assert.ok(revoked.ok, revoked.err)
   assert.equal(psql(`select mode from hive.plan_authorization where request_id = '${request}'`).out, 'REVOKED')
@@ -144,7 +180,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.equal(afterRevoke.ok, false)
   assert.match(afterRevoke.err, /AUTHORIZATION_REQUIRED/)
 
-  // 14 · El rastro queda en los eventos del trabajo, con el autor.
+  // 15 · El rastro queda en los eventos del trabajo, con el autor.
   assert.match(psql(`select string_agg(event || ':' || coalesce(detail ->> 'approved_by', ''), ',') from hive.job_events e join hive.jobs j on j.id = e.job_id where j.idempotency_key = 'plan:${request}:D7'`).out, /PLAN_TASK_ENQUEUED:superadmin-ugo/)
 
   await server.stop()

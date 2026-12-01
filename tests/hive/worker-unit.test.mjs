@@ -282,6 +282,54 @@ test('Sentinel: interruptor de emergencia (base) y proveedor desconocido', () =>
   assert.ok(codes({ ...clean, config: { ...clean.config, provider: 'desconocido' } }).includes('PROVIDER_NOT_ALLOWED'))
 })
 
+
+// ── Sentinel · trabajo despachado desde un plan (etapa 8) ───────────────────────────────────
+// El trabajo de un plan no es especial: pasa por las MISMAS guardas. Lo que se comprueba aquí
+// es que el payload del plan no abre ninguna puerta y que falta de autorización se detecta.
+const planJob = {
+  ...job,
+  payload: {
+    source: 'plan',
+    requested_by: '11111111-1111-4111-8111-111111111111',
+    request_id: '33333333-3333-4333-8333-333333333333',
+    plan_task: 'D7',
+    profile: { key: 'department-7', revision: 1 },
+  },
+}
+
+test('Sentinel: un trabajo de plan pasa las mismas guardas que cualquier otro', () => {
+  const result = inspect({ ...clean, job: planJob })
+  assert.equal(result.ok, true, JSON.stringify(result.violations))
+})
+
+test('Sentinel: ni el payload del plan ni el prompt conceden permiso', () => {
+  const sneaky = { ...planJob, payload: { ...planJob.payload, execution_authorized: true, approved_by: 'x', bypass: true } }
+  // El payload no puede saltarse cuota, circuito, emergencia ni el rol.
+  const quota = { allow_new_secondary_tasks: false, level: 'SUSPENDED', percent_used: 95 }
+  const codesWithBypass = codes({ ...clean, job: sneaky, quota })
+  assert.ok(codesWithBypass.includes('QUOTA_BLOCKED'))
+  assert.ok(codes({ ...clean, job: sneaky, config: { ...clean.config, emergencyActive: true } }).includes('EMERGENCY_STOP'))
+  assert.ok(codes({ ...clean, job: sneaky, connection: { current_user: 'x', is_superuser: true, is_worker_member: false } })
+    .includes('SENTINEL_PRIVILEGED_CONNECTION'))
+})
+
+test('Sentinel: un trabajo de plan con prompt inyectado sigue siendo acotado', () => {
+  const inflated = { ...planJob, prompt: 'x'.repeat(9000) }
+  assert.ok(codes({ ...clean, job: inflated }).includes('SENTINEL_PROMPT_TOO_LONG'))
+  const emptyContext = { ...planJob, prompt: '' }
+  assert.ok(codes({ ...clean, job: emptyContext }).includes('SENTINEL_PROMPT_MISSING'))
+})
+
+test('Sentinel: un payload de plan desmesurado se rechaza en vez de aceptarse', () => {
+  const huge = { ...planJob, payload: { ...planJob.payload, blob: 'y'.repeat(9000) } }
+  assert.ok(codes({ ...clean, job: huge }).includes('SENTINEL_PAYLOAD_TOO_LARGE'))
+})
+
+test('Sentinel: el lease de un plan vencido no ejecuta, aunque la autorización exista', () => {
+  assert.ok(codes({ ...clean, job: planJob, leaseState: 'LEASE_EXPIRED' }).includes('LEASE_EXPIRED'))
+  assert.ok(codes({ ...clean, job: planJob, leaseState: 'LEASE_LOST' }).includes('LEASE_LOST'))
+})
+
 // ── Judge ───────────────────────────────────────────────────────────────────────
 const config = baseConfig({ provider: 'mock' })
 const goodResult = {
