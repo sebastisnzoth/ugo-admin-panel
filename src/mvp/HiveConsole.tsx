@@ -112,7 +112,31 @@ export function HiveConsole(){
   void load()
   return()=>{active=false;clearTimeout(timer);controller.abort()}
  },[attempt])
+ const pendingOrderIds=orders.filter(o=>o.state==='QUEUED'||o.state==='LEASED').map(o=>o.id).sort().join(',')
+ const[autoExpired,setAutoExpired]=useState(false)
  useEffect(()=>{if(tab==='chat')void refreshOrders()},[tab])
+ useEffect(()=>{
+  if(tab!=='chat'||!pendingOrderIds)return
+  // Bounded serial reads only while an actual order is active; no idle traffic.
+  let active=true
+  let timer:ReturnType<typeof setTimeout>
+  const deadline=Date.now()+5*60*1000
+  setAutoExpired(false)
+  const tick=async()=>{
+   if(!active)return
+   if(Date.now()>=deadline){setAutoExpired(true);return}
+   try{
+    const data=await requestOrders('GET')
+    if(!active)return
+    if(data.environment!=='TEST'||!Array.isArray(data.orders))throw new Error('INVALID')
+    setOrders(data.orders);setOrdersReady(true);setOrderError('')
+    if(!data.orders.some((o:Order)=>o.state==='QUEUED'||o.state==='LEASED'))return
+   }catch(e){if(!active)return;setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}
+   if(active)timer=setTimeout(()=>void tick(),10000)
+  }
+  timer=setTimeout(()=>void tick(),3000)
+  return()=>{active=false;clearTimeout(timer)}
+ },[tab,pendingOrderIds])
  const remoteLabel=status?(status.backend.reachable?'ONLINE':status.backend.state==='TIMEOUT'?tr.slow:status.backend.state==='NETWORK_ERROR'?tr.remoteError:tr.offline):tr.unverified
  const statusText=statusError==='TIMEOUT'?tr.timeout:statusError==='UNAVAILABLE'?tr.statusUnavailable:status?.backup?.state==='RECORDED'?('TEST · '+tr.backupLabel+' '+status.backup.version+' · '+status.backup.bytes+' bytes'):tr.unverified
  return <div className="ugo-hive">
@@ -151,7 +175,7 @@ export function HiveConsole(){
   </section></div>}
   {tab==='chat'&&<section className="ugo-hive-panel ugo-hive-chat">
    <div className="ugo-hive-chat-title"><div><h2>{ui.title}</h2><p>{ui.hint}</p></div><span>{ordersReady?ui.ready:ui.unavailable}</span></div>
-   <div role="status">{orderError?ui.error+' · '+orderError:null}</div>
+   <div role="status" aria-live="polite">{orderError?ui.error+' · '+orderError:null}{pendingOrderIds?<p>{autoExpired?(locale.startsWith('pt')?'Atualização automática pausada. Consulte novamente.':locale.startsWith('es')?'Actualización automática pausada. Consultá nuevamente.':'Automatic refresh paused. Check again.'):(locale.startsWith('pt')?'Processando ordem… A resposta ou erro aparecerá automaticamente.':locale.startsWith('es')?'Procesando orden… La respuesta o el error aparecerá automáticamente.':'Processing order… Response or error will appear automatically.')}</p>:null}</div>
    <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:orders.map(order=><article key={order.id}><strong>{order.state}</strong><p style={{whiteSpace:'pre-wrap'}}>{order.prompt}</p>{order.response?<p style={{whiteSpace:'pre-wrap'}}>{order.response}</p>:null}{order.evaluation&&<div style={{borderTop:'1px solid currentColor',paddingTop:8,marginTop:8,fontSize:13,lineHeight:1.6}}><div>{locale.startsWith('pt')?'Qualidade funcional':locale.startsWith('es')?'Calidad funcional':'Functional quality'}: <strong>{order.evaluation.functional_status||'NOT_EVALUATED'}</strong></div>{order.evaluation.context_version&&<div>Context: {order.evaluation.context_version}</div>}{order.evaluation.delegation_verified===true&&<div>{locale.startsWith('pt')?'Delegação verificada':locale.startsWith('es')?'Delegación verificada':'Delegation verified'}</div>}{order.evaluation.quality_evidence&&<div>QA: {order.evaluation.quality_evidence.numbered_controls??0}/3 · {locale.startsWith('pt')?'Revisão independente necessária':locale.startsWith('es')?'Revisión independiente necesaria':'Independent review required'}</div>}<div>{locale.startsWith('pt')?'Tokens do líder':locale.startsWith('es')?'Tokens del líder':'Lead tokens'}: {order.evaluation.lead_tokens??'—'} · Cache: {order.evaluation.cache_read_tokens??'—'}</div><div>{locale.startsWith('pt')?'Custo total':locale.startsWith('es')?'Coste total':'Total cost'}: {order.evaluation.cost_usd==null?(locale.startsWith('pt')?'Desconhecido':locale.startsWith('es')?'Desconocido':'Unknown'):`USD ${order.evaluation.cost_usd}`} · {order.evaluation.accounting_status||'—'}</div></div>}{order.last_error?<small>{order.last_error}</small>:null}</article>)}</div>
    <label htmlFor="ugo-hive-message">{tr.message}</label><textarea id="ugo-hive-message" placeholder={ui.placeholder} disabled={!ordersReady||orderBusy} rows={3} maxLength={2000} value={message} onChange={e=>{setMessage(e.target.value);setRequestId('')}}/>
    <button type="button" disabled={!ordersReady||orderBusy||!message.trim()||live?.emergency.stop===true} onClick={()=>void submitOrder()}>{orderBusy?ui.wait:ui.send}</button>
