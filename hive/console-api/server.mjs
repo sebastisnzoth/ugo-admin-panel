@@ -107,12 +107,18 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     if (origin && !originSet.has(origin)) return reply(req, res, 403, { code: 'ORIGIN_DENIED' })
     const planRoute = orders?.plan && url.pathname === '/api/hive/plans'
     const orderRoute = orders && url.pathname === '/api/hive/orders'
-    if (req.method !== 'GET' && !((orderRoute || planRoute) && req.method === 'POST')) return reply(req, res, 405, { code: 'METHOD_NOT_ALLOWED' })
+    // Etapa 8 · autorización humana y despacho de tareas del plan. Siguen siendo POST
+    // autenticados de superadmin; lo que cambia es qué función de base se ejecuta.
+    const authorizeRoute = orders?.authorize && url.pathname === '/api/hive/plans/authorize'
+    const revokeRoute = orders?.revoke && url.pathname === '/api/hive/plans/revoke'
+    const dispatchRoute = orders?.dispatch && url.pathname === '/api/hive/plans/dispatch'
+    const planAction = authorizeRoute || revokeRoute || dispatchRoute
+    if (req.method !== 'GET' && !((orderRoute || planRoute || planAction) && req.method === 'POST')) return reply(req, res, 405, { code: 'METHOD_NOT_ALLOWED' })
     if (url.pathname === '/healthz') {
       return reply(req, res, 200, { ok: true, service: 'ugo-hive-console-api', environment: 'TEST' })
     }
     if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
-    if (url.pathname !== '/api/hive/snapshot' && !orderRoute && !planRoute) return reply(req, res, 404, { code: 'NOT_FOUND' })
+    if (url.pathname !== '/api/hive/snapshot' && !orderRoute && !planRoute && !planAction) return reply(req, res, 404, { code: 'NOT_FOUND' })
 
     const header = req.headers.authorization || ''
     if (!BEARER.test(header)) return reply(req, res, 401, { code: 'AUTH_REQUIRED' })
@@ -129,7 +135,7 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     if (identity.superadmin !== true) return reply(req, res, 403, { code: 'SUPERADMIN_REQUIRED' })
     if (rateLimited(identity.userId)) return reply(req, res, 429, { code: 'RATE_LIMITED' })
 
-    if (orderRoute || planRoute) {
+    if (orderRoute || planRoute || planAction) {
       try {
         if (req.method === 'GET') return reply(req,res,200,{environment:'TEST',...(planRoute?{plans:orders.listPlans(identity.userId)}:{orders:orders.list(identity.userId)})})
         if (!origin || !originSet.has(origin)) return reply(req,res,403,{code:'ORIGIN_DENIED'})
@@ -143,12 +149,34 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
         let body
         try { body=JSON.parse(Buffer.concat(parts).toString('utf8')) } catch { return reply(req,res,400,{code:'INVALID_JSON'}) }
         const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-        if(!uuid.test(body?.request_id||'') || typeof body?.prompt!=='string' || !body.prompt.trim() || body.prompt.length>2000) return reply(req,res,400,{code:'INVALID_ORDER'})
+        if(!uuid.test(body?.request_id||'')) return reply(req,res,400,{code:'INVALID_ORDER'})
+        // Autorización y despacho no llevan prompt: llevan a quién autoriza, por qué, y qué
+        // tarea. Se valida la forma ANTES de tocar la base.
+        if(planAction){
+          const reason=typeof body?.reason==='string'?body.reason.trim():''
+          const author=typeof body?.approved_by==='string'?body.approved_by.trim():''
+          if(reason.length<8||reason.length>500) return reply(req,res,400,{code:'REASON_REQUIRED'})
+          if(author.length<8||author.length>200) return reply(req,res,400,{code:'AUTHORIZER_REQUIRED'})
+          if(dispatchRoute){
+            if(typeof body?.task_key!=='string'||!/^D(?:1[0-4]|[1-9])$/.test(body.task_key)) return reply(req,res,400,{code:'INVALID_TASK'})
+            return reply(req,res,200,orders.dispatch(identity.userId,body.request_id,body.task_key))
+          }
+          if(authorizeRoute) return reply(req,res,200,orders.authorize(identity.userId,body.request_id,author,reason))
+          return reply(req,res,200,orders.revoke(identity.userId,body.request_id,author,reason))
+        }
+        if(typeof body?.prompt!=='string' || !body.prompt.trim() || body.prompt.length>2000) return reply(req,res,400,{code:'INVALID_ORDER'})
         if(planRoute) return reply(req,res,200,orders.plan(identity.userId,body.request_id,body.prompt.trim()))
         return reply(req,res,202,orders.submit(identity.userId,body.request_id,body.prompt.trim()))
       } catch(error) {
         const code=error?.code
         if(['DAILY_LIMIT','STOPPED','IDEMPOTENCY_CONFLICT'].includes(code)) return reply(req,res,409,{code})
+        // Estados de plan: son decisiones del servidor, no caídas. Se devuelven como 409 con
+        // el código exacto para que la consola pueda explicarlos sin inventar el motivo.
+        if(['PLAN_NOT_FOUND','PLAN_BLOCKED','AUTHORIZATION_REQUIRED','AUTHORIZATION_NOT_FOUND',
+            'PLAN_EXECUTION_DISABLED','DEPENDENCY_PENDING','DEPENDENCY_FAILED',
+            'TASK_NOT_IN_PLAN','AGENT_NOT_AUTHORIZED','AUTHORIZER_REQUIRED','REASON_REQUIRED'].includes(code)) {
+          return reply(req,res,409,{code})
+        }
         return reply(req,res,503,{code:'ORDER_UNAVAILABLE'})
       }
     }
@@ -277,6 +305,12 @@ async function main() {
       },
       listPlans:user=>client.json("select hive.console_list_plans(:'user'::uuid)::text",{user}),
       submit:(user,request,prompt)=>writer.json("select hive.console_submit_order(:'user'::uuid,:'request'::uuid,:'prompt')::text",{user,request,prompt}),
+      // Etapa 8 · la autorización es una FILA. `approved_by` es el identificador declarado
+      // del Super Admin que autoriza (no un permiso): la función de base vuelve a comprobar
+      // que exista el plan, que no esté bloqueado y que el interruptor esté encendido.
+      authorize:(user,request,approvedBy,reason)=>writer.json("select hive.console_authorize_plan(:'user'::uuid,:'request'::uuid,:'approved_by',:'reason')::text",{user,request,approved_by:approvedBy,reason}),
+      revoke:(user,request,approvedBy,reason)=>writer.json("select hive.console_revoke_plan(:'user'::uuid,:'request'::uuid,:'approved_by',:'reason')::text",{user,request,approved_by:approvedBy,reason}),
+      dispatch:(user,request,taskKey)=>writer.json("select hive.console_dispatch_plan_task(:'user'::uuid,:'request'::uuid,:'task')::text",{user,request,task:taskKey}),
       list:user=>client.json(`select coalesce(jsonb_agg(to_jsonb(j) order by created_at desc),'[]'::jsonb)::text from (select id,state,created_at,finished_at,prompt,result->>'text' as response,last_error,case when result->'judge' is not null then jsonb_build_object('functional_status',result#>>'{judge,functional_status}','judge_version',result#>>'{judge,judge_version}','functional_review',result#>'{judge,functional_review}','context_records',result#>'{context,records}','specialist_tokens',result#>'{judge,specialist_tokens}','acceptance_profile',result#>>'{judge,acceptance_profile}','quality_evidence',result#>'{judge,quality_evidence}','delegation_verified',result#>'{judge,delegation_verified}','lead_tokens',result#>'{judge,total_tokens}','cache_read_tokens',result#>'{usage,cache_read_tokens}','accounting_status',result#>>'{judge,accounting_status}','cost_policy',result#>>'{judge,cost_policy}','cost_usd',result#>'{judge,cost_usd}','context_version',result#>>'{context,version}') end as evaluation,(select jsonb_build_object('evaluator_version',q.evaluator_version,'reviewed_at',q.reviewed_at,'evaluation',q.evaluation) from hive.job_quality_review q where q.job_id=hive.jobs.id and q.source_hash=md5(hive.jobs.result::text) order by q.reviewed_at desc,q.evaluator_version desc limit 1) as independent_review from hive.jobs where payload->>'source'='superadmin' and payload->>'requested_by'=:'user' order by created_at desc limit 20) j`,{user})
     }
   }

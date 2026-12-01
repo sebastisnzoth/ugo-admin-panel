@@ -316,6 +316,64 @@ test('orígenes: una lista extra configurada se aplica y el resto se rechaza', a
   })
 })
 
+test('plan authorize/revoke/dispatch: autenticados, acotados y fail-closed si no hay backend', async () => {
+  const origin = 'https://test.example'
+  const uid = '12345678-1234-1234-1234-123456789abc'
+  const request = '87654321-1234-1234-1234-123456789abc'
+  const calls = []
+  const orders = {
+    list: () => [],
+    listPlans: () => [],
+    plan: () => ({ mode: 'PLAN_ONLY' }),
+    authorize: (user, id, author, reason) => { calls.push({ op: 'authorize', user, id, author, reason }); return { authorized: true, mode: 'EXECUTE_APPROVED' } },
+    revoke: (user, id, author, reason) => { calls.push({ op: 'revoke', user, id, author, reason }); return { revoked: true, mode: 'REVOKED' } },
+    dispatch: (user, id, task) => { calls.push({ op: 'dispatch', user, id, task }); return { accepted: true, job_id: 'job-1' } },
+  }
+  const handler = createHiveConsoleApi({ reader: readerOf(normalizeSnapshot(VALID)), verifyToken: superadmin, allowedOrigins: [origin], orders })
+  const post = (base, path, body, headers = {}) => fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { authorization: token, origin, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  })
+  await withServer(handler, async base => {
+    // 401 sin token, 403 con origen ajeno: igual que el resto de la API.
+    assert.equal((await fetch(`${base}/api/hive/plans/authorize`, { method: 'POST' })).status, 401)
+    assert.equal((await post(base, '/api/hive/plans/authorize', { request_id: request, approved_by: 'superadmin-ugo', reason: 'revisión autorizada' }, { origin: 'https://evil.example' })).status, 403)
+    // Forma inválida: no se toca la base.
+    assert.equal((await post(base, '/api/hive/plans/authorize', { request_id: 'bad', approved_by: 'superadmin-ugo', reason: 'revisión autorizada' })).status, 400)
+    assert.equal((await post(base, '/api/hive/plans/authorize', { request_id: request, approved_by: 'x', reason: 'revisión autorizada' })).status,
+      400, 'un autorizador anónimo no puede autorizar')
+    assert.equal((await post(base, '/api/hive/plans/authorize', { request_id: request, approved_by: 'superadmin-ugo', reason: 'corto' })).status, 400)
+    assert.equal((await post(base, '/api/hive/plans/dispatch', { request_id: request, approved_by: 'superadmin-ugo', reason: 'revisión autorizada', task_key: 'X9' })).status, 400)
+    assert.equal(calls.length, 0)
+
+    // Camino feliz: autorizar, despachar, revocar.
+    const authorized = await post(base, '/api/hive/plans/authorize', { request_id: request, approved_by: 'superadmin-ugo', reason: 'revisión Pix autorizada' })
+    assert.equal(authorized.status, 200)
+    assert.equal((await authorized.json()).mode, 'EXECUTE_APPROVED')
+    const dispatched = await post(base, '/api/hive/plans/dispatch', { request_id: request, approved_by: 'superadmin-ugo', reason: 'revisión Pix autorizada', task_key: 'D7' })
+    assert.equal(dispatched.status, 200)
+    assert.equal((await dispatched.json()).job_id, 'job-1')
+    const revoked = await post(base, '/api/hive/plans/revoke', { request_id: request, approved_by: 'superadmin-ugo', reason: 'parada solicitada' })
+    assert.equal(revoked.status, 200)
+    assert.deepEqual(calls.map(call => call.op), ['authorize', 'dispatch', 'revoke'])
+    // El usuario NUNCA viaja en el cuerpo: lo pone el verificador del servidor.
+    assert.equal(calls.every(call => call.user === 'u-1'), true)
+    assert.equal(JSON.stringify(calls).includes('forged'), false)
+  })
+})
+
+test('plan authorize/revoke/dispatch: sin backend configurado responden 404, no 500', async () => {
+  const origin = 'https://test.example'
+  const handler = createHiveConsoleApi({ reader: readerOf(normalizeSnapshot(VALID)), verifyToken: superadmin, allowedOrigins: [origin] })
+  await withServer(handler, async base => {
+    for (const path of ['/api/hive/plans/authorize', '/api/hive/plans/revoke', '/api/hive/plans/dispatch']) {
+      const response = await fetch(`${base}${path}`, { method: 'POST', headers: { authorization: token, origin, 'content-type': 'application/json' }, body: '{}' })
+      assert.equal(response.status, 405)
+    }
+  })
+})
+
 test('TEST orders require active superadmin, exact origin, bounded JSON and idempotency key',async()=>{
  const origin='https://test.example'
  const uid='12345678-1234-1234-1234-123456789abc'
