@@ -90,3 +90,27 @@
 .ugo-hive-markdown table{border-collapse:collapse;width:100%;font-size:13px}
 .ugo-hive-markdown th,.ugo-hive-markdown td{border:1px solid #3c4f6b;padding:7px 9px;text-align:left;vertical-align:top}
 .ugo-hive-markdown th{background:#16243a;color:#f2f6ff}
+
+/* Stage 8 readback: explicit local surfaces keep Hive legible inside either host theme. */
+.ugo-hive{background:#0f192a;color:#edf3ff;border-radius:18px;box-sizing:border-box;color-scheme:dark}
+.ugo-hive .ugo-hive-panel,.ugo-hive .ugo-hive-order,.ugo-hive .ugo-hive-plan-card{box-sizing:border-box;min-width:0;color:#edf3ff}
+.ugo-hive .ugo-hive-order{background:#16243a}
+.ugo-hive .ugo-hive-plan-card{background:#182740}
+.ugo-hive .ugo-hive-chat-empty{align-items:stretch;justify-content:flex-start;gap:12px;background:#101d31;min-width:0;padding:12px}
+.ugo-hive .ugo-hive-order-prompt,.ugo-hive .ugo-hive-plan-prompt{color:#edf3ff;overflow-wrap:anywhere}
+.ugo-hive .ugo-hive-order-pending{color:#c7d6ea}
+.ugo-hive .ugo-hive-plan-gate,.ugo-hive .ugo-hive-plan-unknown{color:#fcd34d}
+.ugo-hive .ugo-hive-markdown p{color:#dbe6f6}
+.ugo-hive .ugo-hive-evaluation .ugo-hive-badge-ok{color:#dcfce7}
+.ugo-hive .ugo-hive-evaluation .ugo-hive-badge-bad{color:#fee2e2}
+.ugo-hive .ugo-hive-evaluation .ugo-hive-badge-warn{color:#fef3c7}
+.ugo-hive .ugo-hive-evaluation .ugo-hive-badge-neutral{color:#e2e8f0}
+.ugo-hive-plan-job-label{font-size:12px;color:#bcd4ff;background:#101d2f;border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.ugo-hive-transport-evidence{display:grid;gap:5px;border:1px solid #475a78;border-radius:10px;padding:10px;color:#e6eefb;background:#101d2f;overflow-wrap:anywhere}
+.ugo-hive .ugo-hive-transport-evidence small{color:#b9cbe4}
+.ugo-hive .ugo-hive-plan-readiness-row[data-state=COMPLETED]{border-left-color:#4ade80}
+.ugo-hive .ugo-hive-plan-readiness-row[data-state=FAILED]{border-left-color:#f87171}
+.ugo-hive .ugo-hive-plan-readiness-row[data-state=RUNNING]{border-left-color:#fbbf24}
+.ugo-hive button:focus-visible,.ugo-hive input:focus-visible,.ugo-hive textarea:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+.ugo-hive .ugo-hive-chat button:disabled,.ugo-hive .ugo-hive-plan button:disabled{opacity:1;color:#b9cbe4;background:#243247;border-color:#475a78}
+@media(max-width:600px){.ugo-hive .ugo-hive-chat-empty{padding:8px}.ugo-hive .ugo-hive-order-response{overflow-wrap:anywhere;min-width:0}.ugo-hive .ugo-hive-plan-gate-fields{grid-template-columns:minmax(0,1fr)}}
