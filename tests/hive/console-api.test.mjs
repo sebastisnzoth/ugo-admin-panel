@@ -99,7 +99,16 @@ test('métodos, query strings, orígenes y rutas quedan acotados', async () => {
     assert.equal(evil.headers.get('access-control-allow-origin'), null)
     const health = await fetch(`${base}/healthz`)
     assert.equal(health.status, 200)
-    assert.deepEqual(await health.json(), { ok: true, service: 'ugo-hive-console-api', environment: 'TEST' })
+    const healthBody = await health.json()
+    assert.equal(healthBody.ok, true)
+    assert.equal(healthBody.service, 'ugo-hive-console-api')
+    assert.equal(healthBody.environment, 'TEST')
+    // El endpoint se autoidentifica: es la única forma de reconciliar lo desplegado en Render
+    // (vinculado a otra rama) con el commit probado, sin adivinar.
+    assert.equal(healthBody.code_version, 'stage8-console-v3')
+    for (const capability of ['snapshot', 'orders', 'plans', 'plan_authorization', 'plan_dispatch']) {
+      assert.ok(healthBody.capabilities.includes(capability), capability)
+    }
     const allowed = await fetch(`${base}/api/hive/snapshot`, { headers: { authorization: token, origin: [...ALLOWED_ORIGINS][0] } })
     assert.equal(allowed.status, 200)
     assert.equal(allowed.headers.get('access-control-allow-origin'), [...ALLOWED_ORIGINS][0])

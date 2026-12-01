@@ -115,7 +115,16 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     const planAction = authorizeRoute || revokeRoute || dispatchRoute
     if (req.method !== 'GET' && !((orderRoute || planRoute || planAction) && req.method === 'POST')) return reply(req, res, 405, { code: 'METHOD_NOT_ALLOWED' })
     if (url.pathname === '/healthz') {
-      return reply(req, res, 200, { ok: true, service: 'ugo-hive-console-api', environment: 'TEST' })
+      // Autoidentificación del código desplegado. Render TEST está vinculado a una rama
+      // distinta de la de trabajo: sin esto no hay forma de saber, con un solo GET, si el
+      // servicio que responde es la generación que incluye autorización y despacho de planes.
+      return reply(req, res, 200, {
+        ok: true,
+        service: 'ugo-hive-console-api',
+        environment: 'TEST',
+        code_version: CODE_VERSION,
+        capabilities: CODE_CAPABILITIES,
+      })
     }
     if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
     if (url.pathname !== '/api/hive/snapshot' && !orderRoute && !planRoute && !planAction) return reply(req, res, 404, { code: 'NOT_FOUND' })
@@ -200,6 +209,13 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
  *   allowlist               → lista blanca en el servidor (HIVE_CONSOLE_SUPERADMIN_IDS)
  *   service                 → clave de servicio; sólo si se pide explícitamente
  */
+// Generación del código de la consola. Se sube a mano cuando cambian las rutas: sirve para
+// reconciliar lo desplegado con el commit probado sin adivinar (GET /healthz).
+export const CODE_VERSION = 'stage8-console-v3'
+export const CODE_CAPABILITIES = Object.freeze([
+  'snapshot', 'orders', 'plans', 'plan_authorization', 'plan_dispatch',
+])
+
 export const AUTH_MODES = Object.freeze(['user', 'allowlist', 'service'])
 
 export function supabaseVerifier({

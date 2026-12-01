@@ -39,16 +39,25 @@ npm run hive:go-live
 HIVE_MIGRATOR_DATABASE_URL=… HIVE_CONFIRM_ACTIVATION=APLICAR \
   node scripts/hive/activate-logins.mjs --apply --set-github-secrets
 
-# 2 · Render → New → Blueprint → repositorio + rama arena/6f95c7c3-ugo-admin-panel
+# 2 · Render → New → Blueprint → repositorio + rama DE TRABAJO ACTUAL
 #     El blueprint crea UN servicio `ugo-hive-console-api` con autoDeploy desactivado.
+#     OJO: el servicio existente (srv-dc699qajnfac73e37uj0) está vinculado a una rama antigua;
+#     hasta repuntarlo a la rama de trabajo, lo desplegado NO es el commit probado. Se detecta
+#     sin adivinar con el paso 4: /healthz devuelve code_version y capabilities.
 
 # 3 · rellenar en el panel del servicio (nunca en el repositorio):
 #     HIVE_READER_DATABASE_URL, HIVE_CONSOLE_SUPABASE_URL,
 #     HIVE_CONSOLE_SUPABASE_ANON_KEY, HIVE_CONSOLE_ALLOWED_ORIGINS,
 #     (HIVE_CONSOLE_SUPERADMIN_IDS sólo si HIVE_CONSOLE_AUTH_MODE=allowlist)
 
-# 4 · comprobar el arranque: /healthz → 200 y en el log
-#     CONSOLE_API_LISTENING con "read_only": true y "privileged_credentials": false
+# 4 · comprobar el arranque y la IDENTIDAD del código desplegado:
+curl -fsS https://<servicio>.onrender.com/healthz | tee /dev/stderr
+#     → 200 {ok:true, service:"ugo-hive-console-api", environment:"TEST",
+#            code_version:"stage8-console-v3",
+#            capabilities:["snapshot","orders","plans","plan_authorization","plan_dispatch"]}
+#     Si code_version no es el esperado o faltan capabilities, lo desplegado está atrasado:
+#     repuntar la rama y redeploy manual (autoDeploy está desactivado a propósito).
+#     Y en el log: CONSOLE_API_LISTENING con "read_only": true y "privileged_credentials": false
 
 # 5 · conectar la consola
 VITE_HIVE_CONSOLE_API=https://<servicio>.onrender.com npm run build

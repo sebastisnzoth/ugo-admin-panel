@@ -71,12 +71,51 @@ Verificado: `tests/hive/apply-script.test.mjs` (aplicación desde cero, objetos 
 ambos interruptores como fila, segunda aplicación idempotente, y rechazo de una migración no
 enumerada).
 
+**Sobre base existente, que es el caso real de Neon TEST.** Una instalación desde cero sólo
+demuestra que el paquete crea; no dice nada sobre una base con historia. `tests/hive/migrations-existing-base.test.mjs`
+levanta PostgreSQL real, deja la base como estaba Neon TEST antes de esta etapa (paquete hasta
+`11b`, un trabajo terminado con su efecto y evento, un agente `OPERATIVE`, conocimiento
+versionado `department-finance@7`, una autorización `EXECUTE_APPROVED` ya registrada, la parada de
+emergencia **activada** y el interruptor `plan_execution_authorized` **en `false`**), aplica el
+paquete completo y comprueba que:
+
+- huella de destino, trabajos, estados, resultados, efectos, eventos, agentes, conocimiento y
+  autorizaciones quedan **idénticos** (comparación campo a campo antes/después);
+- `emergency_stop` sigue en `true` y `plan_execution_authorized` sigue en `false`: migrar no
+  reabre ejecución ni revoca autorizaciones, que son decisiones humanas;
+- la autorización previa sigue `EXECUTE_APPROVED` y `max_operative_agents` sigue en `1`;
+- lo nuevo aparece **una sola vez** (`worker_plan_context`, `plan_authorization`, fila única de
+  `emergency_stop`) y sin plan no inventa contexto (`NULL`);
+- los permisos no se amplían: `hive_worker` sigue sin `SELECT` sobre `department_plans`,
+  `job_quality_review` ni `plan_authorization`, sin `UPDATE` sobre `jobs`, con `EXECUTE` sólo en
+  `worker_plan_context` y `public` sin `EXECUTE`;
+- una segunda aplicación sobre esa base viva no cambia nada.
+
+Nada de esto toca Neon: corre en un PostgreSQL local desechable.
+
 ## 6  Lo verificado en servicios reales
 
 | Servicio | Verificación | Resultado |
 |---|---|---|
 | GitHub Actions · `UGO Core CI` | run 46610545435 sobre `3bd24f52` (mismo árbol que el actual) | **verde** (tsc, build, lint, `npm audit --audit-level=high`) |
-| Vercel TEST · `prj_rFKF8tKIGT8GnreikafN9TLuTPPO` | despliegue `dpl_B1ZkTo5jrJPpvULBvYoHHx4dSPdx` del commit `3707ed1e` | ver estado en el informe de la sesión |
+| Vercel TEST · `prj_rFKF8tKIGT8GnreikafN9TLuTPPO` | despliegue `dpl_B1ZkTo5jrJPpvULBvYoHHx4dSPdx` del commit `3707ed1e` | `READY`/`PROMOTED`, alias `ugo-admin-panel-public-dev-test.vercel.app` |
+| GitHub Actions · `UGO Core CI` | run 46612722185 sobre `36f27940` | **verde** |
+
+### Identificación del código desplegado (`GET /healthz`)
+
+El servicio de Render está vinculado a una rama distinta de la de trabajo, así que «responde
+200» no prueba que lo desplegado sea el commit probado. Ahora `/healthz` se autoidentifica:
+
+```json
+{"ok":true,"service":"ugo-hive-console-api","environment":"TEST",
+ "code_version":"stage8-console-v3",
+ "capabilities":["snapshot","orders","plans","plan_authorization","plan_dispatch"]}
+```
+
+Con eso la reconciliación es un solo `curl`, sin inferencias: si `code_version` no es el
+esperado o falta una capacidad, lo desplegado está atrasado y hay que repuntar la rama y hacer
+redeploy manual (`autoDeploy` está desactivado a propósito). Documentado en
+`docs/ugo-hive/RENDER_DEPLOY.md` §3–§4.
 
 ## 7  Lo que NO está verificado (y no se declara)
 
@@ -93,3 +132,34 @@ enumerada).
   `25fbb647-e61d-4199-9d23-ed181d8a9474`), pero no se emitió ningún veredicto nuevo.
 - **Departamentos verificados como operativos**: ninguno más que los dos ya operativos
   (Hugo y Executive Orchestrator). La activación progresiva queda calculada, no ejecutada.
+
+## 8  Runtime local (macOS Catalina) · corregido al layout real
+
+La primera versión del script escribía los `.mjs` en `~/.ugo-hive/runtime-team/` (plano). El
+runtime real **no** es plano: worker, Judge, proveedores y configuración viven en
+`$HOME/.ugo-hive/runtime-team/hive/worker/`; el lanzador de validación es
+`$HOME/.ugo-hive/run-worker-team.sh --self-check`; el node del runtime es
+`$HOME/.local/opt/node-v22.22.3/bin/node`; el proveedor es `harness-team`.
+
+Corregido y probado **ejecutándolo** contra un `HOME` aislado con ese layout
+(`tests/hive/runtime-update-script.test.mjs`, 6 casos): no escribe nada sin `--apply`; con
+`--apply` actualiza los 10 archivos del worker, respalda en `~/.ugo-hive/backups/<fecha>/`
+(incluidas las adaptaciones locales), verifica por **SHA-256** que `team-adapter.mjs` y
+`harness-provider.mjs` sigan byte a byte iguales, invoca el self-check real, corre las pruebas
+deterministas y **restaura el respaldo si cualquier validación falla** — también cuando el
+fallo es explícito (`abort_apply`), no sólo por `set -e`. Se niega a escribir si el directorio
+no es el worker real, que es el error que este script existía para no cometer.
+
+La verificación en vivo con `harness-team` **no** se ejecuta sola: consume cuota y se imprime
+como comando aparte.
+
+## 9  Comando único (Catalina)
+
+```bash
+cd ~/ugo-hive-test && git pull --ff-only && bash hive/runtime/update-runtime-catalina.sh        # simulación
+cd ~/ugo-hive-test && bash hive/runtime/update-runtime-catalina.sh --apply                      # aplica + valida
+```
+
+Salida esperada del `--apply`: `sintaxis: OK` (10 archivos), `intacto: team-adapter.mjs (<hash>)`,
+`self-check: OK`, y `RESULTADO: runtime actualizado y validado`. Si algo falla:
+`RESULTADO: actualización REVERTIDA` y el runtime queda exactamente como estaba.

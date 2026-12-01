@@ -34,7 +34,7 @@ sigue siendo un clic con cuenta propia.
 ## Paso 0 · Comprobar el terreno (2 min, no cambia nada)
 
 ```bash
-cd <repo>                                   # rama arena/6f95c7c3-ugo-admin-panel
+cd <repo>                                   # rama de trabajo actual (no la histórica 6f95c7c3)
 sh scripts/hive/mac/install-local.sh --check
 npm run hive:go-live                        # deja docs/ugo-hive/evidence/go-live-readiness.json
 ```
