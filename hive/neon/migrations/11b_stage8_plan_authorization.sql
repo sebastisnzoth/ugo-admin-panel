@@ -11,6 +11,10 @@
 --   · un plan BLOQUEADO por el catálogo no se puede autorizar;
 --   · la revocación conserva la fila (fecha y autor) en vez de borrarla.
 
+-- The existing job key and context contract use request_id alone. Enforce global uniqueness
+-- before granting dispatch so identical client UUIDs cannot alias another user's plan.
+create unique index if not exists department_plans_request_id_unique on hive.department_plans(request_id);
+
 create table if not exists hive.plan_authorization (
   requested_by uuid not null,
   request_id   uuid not null,
@@ -113,6 +117,9 @@ begin
     raise exception 'STOPPED';
   end if;
 
+  if not exists (select 1 from hive.settings where key='plan_execution_authorized' and value='true'::jsonb) then
+    raise exception 'PLAN_EXECUTION_DISABLED';
+  end if;
   select * into v_plan from hive.department_plans
    where requested_by = p_user and request_id = p_request;
   if v_plan.request_id is null then raise exception 'PLAN_NOT_FOUND'; end if;
@@ -188,7 +195,9 @@ revoke all on function hive.console_dispatch_plan_task(uuid, uuid, text) from pu
 -- Ejecución por la consola de escritura; lectura de autorizaciones por la consola de lectura.
 grant execute on function hive.console_authorize_plan(uuid, uuid, text, text) to hive_console_submit;
 grant execute on function hive.console_revoke_plan(uuid, uuid, text, text) to hive_console_submit;
-grant execute on function hive.console_dispatch_plan_task(uuid, uuid, text) to hive_console_submit;
+-- Deployment hold: dispatch remains unavailable until the real worker, authorization
+-- recheck and lease-bound context are verified. A separate reviewed migration enables it.
+revoke execute on function hive.console_dispatch_plan_task(uuid, uuid, text) from hive_console_submit;
 
 -- Interruptor explícito: la ejecución de planes nace DESACTIVADA. Activarla es una decisión
 -- humana separada (hive.settings.plan_execution_authorized = true), no un efecto del deploy.
