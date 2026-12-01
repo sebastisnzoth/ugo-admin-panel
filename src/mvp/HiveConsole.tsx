@@ -52,6 +52,25 @@ type Tab='overview'|'chat'|'departments'
 export function HiveConsole(){
  const{locale}=useLocale()
  const tr=locale.startsWith('pt')?translations['pt-BR']:locale.startsWith('es')?translations.es:translations.en
+ const ui=locale.startsWith('pt')?{title:'Ordens TEST · Direção executiva',hint:'Análise textual experimental. Uma ordem por dia UTC. Custo e consumo total não verificados.',send:'Enviar ordem',refresh:'Atualizar ordens',empty:'Nenhuma ordem enviada.',wait:'Enviando…',error:'Não foi possível concluir',ready:'ORDENS TEST DISPONÍVEIS',unavailable:'ORDENS TEST INDISPONÍVEIS',placeholder:'Descreva a tarefa de análise'}:locale.startsWith('es')?{title:'Órdenes TEST · Dirección ejecutiva',hint:'Análisis textual experimental. Una orden por día UTC. Coste y consumo total no verificados.',send:'Enviar orden',refresh:'Actualizar órdenes',empty:'Sin órdenes enviadas.',wait:'Enviando…',error:'No se pudo completar',ready:'ÓRDENES TEST DISPONIBLES',unavailable:'ÓRDENES TEST NO DISPONIBLES',placeholder:'Describe la tarea de análisis'}:{title:'TEST orders · Executive direction',hint:'Experimental text analysis. One order per UTC day. Total cost and usage unverified.',send:'Send order',refresh:'Refresh orders',empty:'No submitted orders.',wait:'Sending…',error:'Request unsuccessful',ready:'TEST ORDERS AVAILABLE',unavailable:'TEST ORDERS UNAVAILABLE',placeholder:'Describe the analysis task'}
+ type Order={id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string}
+ const[orders,setOrders]=useState<Order[]>([])
+ const[ordersReady,setOrdersReady]=useState(false)
+ const[orderBusy,setOrderBusy]=useState(false)
+ const[orderError,setOrderError]=useState('')
+ const[message,setMessage]=useState('')
+ const[requestId,setRequestId]=useState('')
+ const requestOrders=async(method:'GET'|'POST',body?:{request_id:string;prompt:string})=>{
+  const {data}=await supabase.auth.getSession()
+  const token=data.session?.access_token
+  if(!token||!HIVE_CONSOLE_ENDPOINT)throw new Error('AUTH_REQUIRED')
+  const response=await fetch(HIVE_CONSOLE_ENDPOINT+'/api/hive/orders',{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000),cache:'no-store',redirect:'error'})
+  const result=await response.json()
+  if(!response.ok)throw new Error(typeof result.code==='string'?result.code:'ORDER_UNAVAILABLE')
+  return result
+ }
+ const refreshOrders=async()=>{try{const data=await requestOrders('GET');if(data.environment!=='TEST'||!Array.isArray(data.orders))throw new Error('INVALID');setOrders(data.orders);setOrdersReady(true);setOrderError('')}catch(e){setOrdersReady(false);setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}}
+ const submitOrder=async()=>{if(orderBusy||!ordersReady||!message.trim())return;setOrderBusy(true);setOrderError('');const id=requestId||crypto.randomUUID();setRequestId(id);try{await requestOrders('POST',{request_id:id,prompt:message.trim()});setMessage('');setRequestId('');await refreshOrders();setAttempt(n=>n+1)}catch(e){setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}finally{setOrderBusy(false)}}
  const[tab,setTab]=useState<Tab>('overview')
  const[status,setStatus]=useState<HiveStatus|null>(null)
  const[statusError,setStatusError]=useState<''|'TIMEOUT'|'UNAVAILABLE'>('')
@@ -93,10 +112,11 @@ export function HiveConsole(){
   void load()
   return()=>{active=false;clearTimeout(timer);controller.abort()}
  },[attempt])
+ useEffect(()=>{if(tab==='chat')void refreshOrders()},[tab])
  const remoteLabel=status?(status.backend.reachable?'ONLINE':status.backend.state==='TIMEOUT'?tr.slow:status.backend.state==='NETWORK_ERROR'?tr.remoteError:tr.offline):tr.unverified
  const statusText=statusError==='TIMEOUT'?tr.timeout:statusError==='UNAVAILABLE'?tr.statusUnavailable:status?.backup?.state==='RECORDED'?('TEST · '+tr.backupLabel+' '+status.backup.version+' · '+status.backup.bytes+' bytes'):tr.unverified
  return <div className="ugo-hive">
-  <header className="ugo-hive-header"><div><small>{tr.brand}</small><h1>UGO Hive</h1><p>{tr.heading}</p></div><strong className="ugo-hive-state">{tr.disabled}</strong></header>
+  <header className="ugo-hive-header"><div><small>{tr.brand}</small><h1>UGO Hive</h1><p>{tr.heading}</p></div><strong className="ugo-hive-state">{ordersReady?ui.ready:tr.disabled}</strong></header>
   <nav className="ugo-hive-tabs" aria-label={tr.navLabel}>
    <button type="button" aria-current={tab==='overview'?'page':undefined} onClick={()=>setTab('overview')}>{tr.overview}</button>
    <button type="button" aria-current={tab==='chat'?'page':undefined} onClick={()=>setTab('chat')}>{tr.chat}</button>
@@ -130,10 +150,12 @@ export function HiveConsole(){
    <div className="ugo-hive-agents">{HIVE_QUOTA_POLICY.map(step=><article key={step.at}><strong>{step.at}% · {step.action}</strong><span>{step.detail}</span></article>)}</div>
   </section></div>}
   {tab==='chat'&&<section className="ugo-hive-panel ugo-hive-chat">
-   <div className="ugo-hive-chat-title"><div><h2>{tr.conversation}</h2><p>{tr.gateway}</p></div><span>{tr.offline}</span></div>
-   <div className="ugo-hive-chat-empty" role="status"><strong>{tr.nochat}</strong><p>{tr.nochatInfo}</p></div>
-   <label htmlFor="ugo-hive-message">{tr.message}</label><textarea id="ugo-hive-message" placeholder={tr.placeholder} disabled rows={3}/>
-   <button type="button" disabled>{tr.send}</button>
+   <div className="ugo-hive-chat-title"><div><h2>{ui.title}</h2><p>{ui.hint}</p></div><span>{ordersReady?ui.ready:ui.unavailable}</span></div>
+   <div role="status">{orderError?ui.error+' · '+orderError:null}</div>
+   <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:orders.map(order=><article key={order.id}><strong>{order.state}</strong><p style={{whiteSpace:'pre-wrap'}}>{order.prompt}</p>{order.response?<p style={{whiteSpace:'pre-wrap'}}>{order.response}</p>:null}{order.last_error?<small>{order.last_error}</small>:null}</article>)}</div>
+   <label htmlFor="ugo-hive-message">{tr.message}</label><textarea id="ugo-hive-message" placeholder={ui.placeholder} disabled={!ordersReady||orderBusy} rows={3} maxLength={2000} value={message} onChange={e=>{setMessage(e.target.value);setRequestId('')}}/>
+   <button type="button" disabled={!ordersReady||orderBusy||!message.trim()||live?.emergency.stop===true} onClick={()=>void submitOrder()}>{orderBusy?ui.wait:ui.send}</button>
+   <button type="button" disabled={orderBusy} onClick={()=>void refreshOrders()}>{ui.refresh}</button>
   </section>}
   {tab==='departments'&&<section className="ugo-hive-panel"><h2>{tr.departmentTitle}</h2>
    <p>{tr.departmentInfo} <strong>{tr.executionUnverified}</strong></p>
