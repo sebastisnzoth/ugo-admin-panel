@@ -265,7 +265,7 @@ async function main() {
     if (!proof?.valid) throw new Error('SUBMIT_ROLE_INVALID')
     orders = {
       submit:(user,request,prompt)=>writer.json("select hive.console_submit_order(:'user'::uuid,:'request'::uuid,:'prompt')::text",{user,request,prompt}),
-      list:user=>client.json(`select coalesce(jsonb_agg(to_jsonb(j) order by created_at desc),'[]'::jsonb)::text from (select id,state,created_at,finished_at,prompt,result->>'text' as response,last_error from hive.jobs where payload->>'source'='superadmin' and payload->>'requested_by'=:'user' order by created_at desc limit 20) j`,{user})
+      list:user=>client.json(`select coalesce(jsonb_agg(to_jsonb(j) order by created_at desc),'[]'::jsonb)::text from (select id,state,created_at,finished_at,prompt,result->>'text' as response,last_error,case when result->'judge' is not null then jsonb_build_object('functional_status',result#>>'{judge,functional_status}','acceptance_profile',result#>>'{judge,acceptance_profile}','quality_evidence',result#>'{judge,quality_evidence}','delegation_verified',result#>'{judge,delegation_verified}','lead_tokens',result#>'{judge,total_tokens}','cache_read_tokens',result#>'{usage,cache_read_tokens}','accounting_status',result#>>'{judge,accounting_status}','cost_policy',result#>>'{judge,cost_policy}','cost_usd',result#>'{judge,cost_usd}','context_version',result#>>'{context,version}') end as evaluation from hive.jobs where payload->>'source'='superadmin' and payload->>'requested_by'=:'user' order by created_at desc limit 20) j`,{user})
     }
   }
   const handler = createHiveConsoleApi({
