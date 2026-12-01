@@ -11,10 +11,35 @@ export function buildPlan(prompt,catalog,knowledge){
  if(byId.has(9))byId.get(9).depends_on=tasks.filter(t=>![9,14,1].includes(t.department_id)).map(t=>t.task_key);
  if(byId.has(14))byId.get(14).depends_on=tasks.filter(t=>![14,1].includes(t.department_id)).map(t=>t.task_key);
  if(byId.has(1))byId.get(1).depends_on=tasks.filter(t=>t.department_id!==1).map(t=>t.task_key);
- return {...route,tasks,status:tasks.some(t=>!t.profile||!t.eligible_for_review)?'BLOCKED':route.status,execution_authorized:false};
+ // Orden de presentación estable y en orden topológico: quien no depende de nadie primero,
+ // Hugo (D1) siempre al final. Así la interfaz no sugiere un paralelismo que no existe y el
+ // plan es idéntico byte a byte para la misma entrada.
+ const ordered=[...tasks].sort((a,b)=>{
+  const rank=task=>task.department_id===1?2:task.depends_on.length===0?0:1;
+  return rank(a)-rank(b)||a.department_id-b.department_id;
+ });
+ return {...route,tasks:ordered,status:ordered.some(t=>!t.profile||!t.eligible_for_review)?'BLOCKED':route.status,execution_authorized:false};
 }
 export function assessDepartment(task,response){
  if(!task?.profile)return {functional_status:'NOT_EVALUATED',reason:'PROFILE_MISSING'};
  if(typeof response!=='string'||!response.trim())return {functional_status:'INCOMPLETE',reason:'EMPTY_RESPONSE'};
  return {functional_status:'REVIEW_REQUIRED',reason:'INDEPENDENT_EVIDENCE_REQUIRED',profile:task.profile};
+}
+
+/**
+ * Orden topológico del plan. `null` si hay un ciclo: un plan con ciclo no es ejecutable y no
+ * debe presentarse como si lo fuera. El consumidor decide; aquí no se lanza una excepción
+ * para que un plan corrupto guardado en base no tumbe la consola.
+ */
+export function topologicalOrder(tasks){
+ const pending=new Map((tasks||[]).map(task=>[task.task_key,new Set(task.depends_on||[])]));
+ for(const [,deps] of pending)for(const dep of deps)if(!pending.has(dep))deps.delete(dep);
+ const out=[];
+ while(pending.size){
+  const ready=[...pending].filter(([,deps])=>deps.size===0).map(([key])=>key).sort();
+  if(!ready.length)return null;
+  for(const key of ready){out.push(key);pending.delete(key)}
+  for(const [,deps] of pending)for(const key of ready)deps.delete(key);
+ }
+ return out;
 }

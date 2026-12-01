@@ -30,6 +30,8 @@ comment on role hive_console_submit is 'UGO Hive: consola Super Admin, sólo fun
 
 -- Lectura: la consola hereda exactamente los privilegios ya revisados de `hive_reader`.
 grant hive_reader to hive_console_ro;
+-- USAGE sin CREATE: el rol necesita resolver `hive.funcion(...)`; crear objetos sigue vedado.
+grant usage on schema hive to hive_console_ro, hive_console_submit;
 revoke create on schema hive from hive_console_ro, hive_console_submit;
 
 do $$
