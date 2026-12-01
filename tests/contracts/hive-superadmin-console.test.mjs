@@ -11,9 +11,12 @@ test('Hive navigation is Super Admin only and auth gate enforces this section',(
  assert.match(shell,/isSuperAdmin&&<button[^\n]+section==='hive'/)
  assert.match(shell,/section==='hive'&&isSuperAdmin/)
 })
-test('Hive offline chat never submits prompts or invokes providers',()=>{
- assert.match(consoleCode,/disabled rows=\{3\}/)
- assert.match(consoleCode,/<button type="button" disabled>/)
+test('Hive TEST chat submits only via authenticated order API and remains disabled offline',()=>{
+ assert.match(consoleCode,/disabled=\{!ordersReady\|\|orderBusy\}/)
+ assert.match(consoleCode,/\/api\/hive\/orders/)
+ assert.match(consoleCode,/authorization:'Bearer '\+token/)
+ assert.match(consoleCode,/requestOrders\('POST'/)
+ assert.match(consoleCode,/crypto\.randomUUID/)
  assert.match(consoleCode,/supabase\.functions\.invoke<HiveStatus>\('ugo-hive-status'/)
  assert.doesNotMatch(consoleCode,/supabase\.functions\.invoke[^\n]*(?:chat|completion|inference|model)/i)
  assert.doesNotMatch(consoleCode,/signInWithPassword\(|localStorage|OPENROUTER_API_KEY/)
