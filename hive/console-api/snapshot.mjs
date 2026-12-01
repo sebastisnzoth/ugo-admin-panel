@@ -30,6 +30,23 @@ export const SNAPSHOT_SQL = `
                         count(*) filter (where state = 'REGISTERED') registered,
                         count(*) filter (where state = 'DISABLED')   disabled
                    from hive.agents group by department_id) a on a.department_id = d.id), '[]'::jsonb),
+    -- Etapa 8 · estado de activación por departamento. Se informa lo que la base sabe:
+    -- agente responsable, su estado real y si existe perfil vigente. La consola calcula la
+    -- recomendación con activation-plan.mjs; aquí NO se declara nada operativo por existir.
+    'activation', coalesce((select jsonb_agg(jsonb_build_object(
+        'department_id', d.id, 'name', d.name,
+        'agent_key', ag.agent_key, 'agent_state', ag.state,
+        'profile_key', pr.knowledge_key, 'profile_revision', pr.revision,
+        'succeeded_jobs', coalesce(jb.succeeded, 0)) order by d.id)
+      from hive.departments d
+      left join lateral (select a.agent_key, a.state from hive.agents a
+                          where a.department_id = d.id order by a.agent_key limit 1) ag on true
+      left join lateral (select k.knowledge_key, k.revision from hive.knowledge_revision k
+                          where k.department_id = d.id and k.kind = 'PROFILE'
+                          order by k.revision desc limit 1) pr on true
+      left join lateral (select count(*) succeeded from hive.jobs j
+                          where j.department_id = d.id and j.state = 'SUCCEEDED') jb on true), '[]'::jsonb),
+    'plan_execution_authorized', coalesce((select (value #>> '{}')::boolean from hive.settings where key = 'plan_execution_authorized'), false),
     'circuits', coalesce((select jsonb_agg(jsonb_build_object(
         'provider', provider, 'failures', failures, 'blocked_until', blocked_until))
       from hive.provider_circuits), '[]'::jsonb),
@@ -95,6 +112,19 @@ export function normalizeSnapshot(raw) {
       openclaw: sanitizeQuota(quotas.openclaw),
     },
     departments,
+    // Etapa 8 · lo que la base sabe de cada departamento. Se normaliza la forma y se descarta
+    // lo desconocido; la consola recibe estados reales, no promesas.
+    activation: Array.isArray(raw.activation) ? raw.activation.filter(isObject).slice(0, 13).map(row => ({
+      department_id: Number.isInteger(row.department_id) ? row.department_id : null,
+      name: typeof row.name === 'string' ? row.name : 'UNKNOWN',
+      agent_key: typeof row.agent_key === 'string' ? row.agent_key : null,
+      agent_state: typeof row.agent_state === 'string' ? row.agent_state : 'MISSING',
+      profile: typeof row.profile_key === 'string'
+        ? { key: row.profile_key, revision: Number.isInteger(row.profile_revision) ? row.profile_revision : null }
+        : null,
+      succeeded_jobs: isCount(row.succeeded_jobs) ? row.succeeded_jobs : 0,
+    })) : [],
+    plan_execution_authorized: raw.plan_execution_authorized === true,
     agents_unassigned: Math.max(0, (census.total ?? 0) - assigned),
     circuits: Array.isArray(raw.circuits) ? raw.circuits.slice(0, 20) : [],
     recent_events: Array.isArray(raw.recent_events) ? raw.recent_events.slice(0, 10) : [],

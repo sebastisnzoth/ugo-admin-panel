@@ -44,6 +44,16 @@ export type HiveDepartmentView = {
   disabled: number
 }
 
+/** Estado real de activación de un departamento (etapa 8). `MISSING` = no reconciliado. */
+export type HiveActivationView = {
+  department_id: number | null
+  name: string
+  agent_key: string | null
+  agent_state: 'OPERATIVE' | 'CONNECTED' | 'REGISTERED' | 'DISABLED' | 'MISSING'
+  profile: { key: string; revision: number | null } | null
+  succeeded_jobs: number
+}
+
 export type HiveSnapshot = {
   environment: 'TEST'
   read_only: true
@@ -54,6 +64,8 @@ export type HiveSnapshot = {
   census: HiveCensus
   emergency: { stop: boolean; code: string | null }
   departments: HiveDepartmentView[]
+  activation: HiveActivationView[]
+  plan_execution_authorized: boolean
   agents_unassigned: number
   quotas: { openrouter: HiveQuotaView; openclaw: HiveQuotaView }
   circuits: Array<{ provider: string; failures: number; blocked_until: string | null }>
@@ -135,6 +147,23 @@ export function parseHiveSnapshot(payload: unknown): HiveSnapshot | null {
           disabled: isCount(item.disabled) ? item.disabled : 0,
         }))
       : [],
+    // Etapa 8: el estado de activación se valida campo a campo. Un agente desconocido se
+    // declara MISSING, nunca se asume operativo; un perfil incompleto queda en null.
+    activation: Array.isArray(payload.activation)
+      ? payload.activation.filter(isObject).slice(0, 13).map(item => ({
+          department_id: Number.isInteger(item.department_id) ? (item.department_id as number) : null,
+          name: typeof item.name === 'string' ? item.name : 'UNKNOWN',
+          agent_key: typeof item.agent_key === 'string' ? item.agent_key : null,
+          agent_state: (['OPERATIVE', 'CONNECTED', 'REGISTERED', 'DISABLED'] as const).includes(item.agent_state as never)
+            ? (item.agent_state as HiveActivationView['agent_state'])
+            : 'MISSING',
+          profile: isObject(item.profile) && typeof item.profile.key === 'string'
+            ? { key: item.profile.key, revision: Number.isInteger(item.profile.revision) ? (item.profile.revision as number) : null }
+            : null,
+          succeeded_jobs: isCount(item.succeeded_jobs) ? item.succeeded_jobs : 0,
+        }))
+      : [],
+    plan_execution_authorized: payload.plan_execution_authorized === true,
     agents_unassigned: isCount(payload.agents_unassigned) ? payload.agents_unassigned : 0,
     quotas: { openrouter, openclaw },
     circuits: Array.isArray(payload.circuits)

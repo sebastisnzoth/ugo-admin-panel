@@ -114,6 +114,20 @@ test('la instantánea refleja el estado real de la cola', { skip: unavailable(),
       department.agents_total)
   }
   assert.ok(withJob.agents_unassigned >= 9)
+
+  // Etapa 8 · la instantánea declara el estado real de activación por departamento, sin
+  // prometer nada: los 13 existen, cada uno con su agente (o MISSING) y su perfil (o null).
+  assert.equal(withJob.activation.length, 13)
+  assert.deepEqual(withJob.activation.map(row => row.department_id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14])
+  for (const row of withJob.activation) {
+    assert.equal(typeof row.name, 'string')
+    assert.ok(['OPERATIVE', 'REGISTERED', 'CONNECTED', 'DISABLED', 'MISSING'].includes(row.agent_state))
+    assert.ok(row.profile === null || (typeof row.profile.key === 'string' && Number.isInteger(row.profile.revision)))
+    assert.ok(Number.isInteger(row.succeeded_jobs))
+  }
+  // Con la fila de settings declarada por la migración, el interruptor de ejecución de planes
+  // se informa como booleano y no se confunde con "ausente = permitido".
+  assert.equal(withJob.plan_execution_authorized, false)
 })
 
 test('HTTP: un superadmin recibe datos reales; un usuario normal, 403', { skip: unavailable(), timeout: 120000 }, async () => {

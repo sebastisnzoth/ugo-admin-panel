@@ -40,6 +40,10 @@ export const HIVE_CLIENT_ALLOWLIST = Object.freeze([
   // Cliente del endpoint autenticado de Hive TEST: sólo se usa dentro de la consola Super
   // Admin, manda el token de la sesión y tiene cota propia (AbortSignal.timeout).
   'src/mvp/hiveConsoleApi.ts',
+  // Renderizador de las respuestas de Hugo: parser propio y nodos de React. Sin red, sin
+  // HTML interpretado y sin almacenamiento; sólo transforma texto que ya llegó por la API.
+  'src/mvp/hiveMarkdown.ts',
+  'src/mvp/HiveMarkdown.tsx',
 ])
 
 const RUNTIME_ROOTS = Object.freeze(['src', 'api'])

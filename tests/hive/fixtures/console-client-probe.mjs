@@ -24,6 +24,11 @@ const valid = {
     { id: 1, key: 'executive', name: 'Dirección ejecutiva', agents_total: 6, operative: 1, connected: 0, registered: 5, disabled: 0 },
     { id: 2, key: 'operations', name: 'Operaciones', agents_total: 11, operative: 0, connected: 0, registered: 11, disabled: 0 },
   ],
+  activation: [
+    { department_id: 1, name: 'Dirección ejecutiva', agent_key: 'executive-orchestrator', agent_state: 'OPERATIVE', profile: { key: 'department-executive', revision: 1 }, succeeded_jobs: 2 },
+    { department_id: 9, name: 'QA', agent_key: 'qa-director', agent_state: 'REGISTERED', profile: null, succeeded_jobs: 0 },
+  ],
+  plan_execution_authorized: false,
   agents_unassigned: 110,
   circuits: [],
   recent_events: [],
@@ -37,6 +42,13 @@ check('rechaza contadores no numéricos', parseHiveSnapshot({ ...valid, queue: {
 check('rechaza censo incompleto', parseHiveSnapshot({ ...valid, census: { total: 127 } }) === null)
 check('rechaza emergencia no booleana', parseHiveSnapshot({ ...valid, emergency: { stop: 'no' } }) === null)
 check('no inventa cuota mensual', parseHiveSnapshot({ ...valid, quotas: { ...valid.quotas, openrouter: { ...valid.quotas.openrouter, monthly_quota: undefined } } })?.quotas.openrouter.monthly_quota === 'UNKNOWN')
+check('valida el estado de activación', parseHiveSnapshot(valid)?.activation.length === 2)
+check('un agente desconocido queda MISSING, no operativo',
+  parseHiveSnapshot({ ...valid, activation: [{ department_id: 9, name: 'QA', agent_key: 'x', agent_state: 'PROMOTED', profile: null, succeeded_jobs: 0 }] })?.activation[0].agent_state === 'MISSING')
+check('un perfil incompleto queda en null',
+  parseHiveSnapshot({ ...valid, activation: [{ department_id: 9, name: 'QA', agent_key: 'x', agent_state: 'REGISTERED', profile: { key: 5 }, succeeded_jobs: 0 }] })?.activation[0].profile === null)
+check('la ejecución de planes se lee como booleano estricto',
+  parseHiveSnapshot({ ...valid, plan_execution_authorized: 'true' })?.plan_execution_authorized === false)
 check('descarta campos desconocidos', !('secret' in (parseHiveSnapshot({ ...valid, secret: 'x' }) ?? {})))
 check('lee departamentos con sus estados', parseHiveSnapshot(valid)?.departments?.[1]?.registered === 11)
 check('declara agentes sin departamento', parseHiveSnapshot(valid)?.agents_unassigned === 110)

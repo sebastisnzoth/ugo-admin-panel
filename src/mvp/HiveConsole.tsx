@@ -5,6 +5,7 @@ import{HIVE_CATALOG,HIVE_QUOTA_POLICY}from'./hiveCatalog'
 import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,type HiveSnapshot}from'./hiveConsoleApi'
 import{planCopy,planStatusLabel}from'./hivePlanCopy'
 import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
+import{SafeMarkdown}from'./HiveMarkdown'
 import'./hive-console.css'
 
 const STATUS_TIMEOUT_MS=8000
@@ -73,7 +74,7 @@ function OrderCard({order,chat}:{order:OrderView;chat:ChatCopy}){
  return <article className="ugo-hive-order" data-state={order.state}>
   <header className="ugo-hive-order-head"><span className="ugo-hive-order-state">{order.state}</span><time dateTime={order.created_at}>{order.created_at}</time></header>
   <p className="ugo-hive-order-prompt">{order.prompt}</p>
-  {order.response?<p className="ugo-hive-order-response">{order.response}</p>:<p className="ugo-hive-order-pending">{chat.noResponseYet}</p>}
+  {order.response?<div className="ugo-hive-order-response"><SafeMarkdown text={order.response}/></div>:<p className="ugo-hive-order-pending">{chat.noResponseYet}</p>}
   {evaluation?<section className="ugo-hive-evaluation" aria-label={chat.executionEvidence}>
    <div className="ugo-hive-evaluation-head"><strong>{chat.functionalQuality}</strong><span className={'ugo-hive-badge ugo-hive-badge-'+judgeSeverity(evaluation.functional_status)}>{judgeStatusLabel(evaluation.functional_status,chat)}</span></div>
    {evaluation.judge_version?<div><span>{chat.judge}</span> {evaluation.judge_version}</div>:null}
@@ -350,6 +351,17 @@ export function HiveConsole(){
     </article>)}
     <small>{tr.deptUnassigned}: {live.agents_unassigned} · {live.census.total} {tr.agentsLabel}</small>
    </div>:null}
+   {liveState==='READY'&&live?<section className="ugo-hive-activation">
+    <h3>{copy.activationTitle}</h3>
+    <p>{copy.activationHint}</p>
+    <p><strong>{copy.activationPlanGate}</strong> {live.plan_execution_authorized?copy.activationPlanGateOn:copy.activationPlanGateOff}</p>
+    <div className="ugo-hive-activation-grid">{live.activation.map(row=><article key={row.department_id??row.name} data-agent-state={row.agent_state}>
+     <strong>D{row.department_id??'—'} · {row.name}</strong>
+     <span>{row.agent_key??'—'} · {row.agent_state==='OPERATIVE'?copy.activationOperative:row.agent_state==='REGISTERED'?copy.activationRegistered:row.agent_state==='MISSING'?copy.activationMissing:row.agent_state}</span>
+     <small>{copy.activationProfile}: {row.profile?row.profile.key+'@'+(row.profile.revision??'—'):copy.activationNoProfile}</small>
+     <small>{copy.activationEvidence}: {row.succeeded_jobs>0?row.succeeded_jobs:copy.activationNoEvidence}</small>
+    </article>)}</div>
+   </section>:null}
    <p><small>{tr.sourceLabel}: {HIVE_CATALOG.source} · {tr.snapshotLabel}: {HIVE_CATALOG.capturedAt} · {HIVE_CATALOG.environment} · {HIVE_CATALOG.departments.length} · {HIVE_CATALOG.totalAgents} {tr.agentsLabel} · {HIVE_CATALOG.disabledAgents} {tr.disabledAgents}</small></p>
    <div className="ugo-hive-agents">{HIVE_CATALOG.departments.map(department=><article key={department.id}>
     <strong>D{department.id} · {department.name}</strong>

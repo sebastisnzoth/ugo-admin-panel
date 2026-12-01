@@ -52,6 +52,18 @@ export type PlanCopy = {
   dispatchDone: string
   gateOff: string
   notExecutedYet: string
+  activationTitle: string
+  activationHint: string
+  activationOperative: string
+  activationRegistered: string
+  activationMissing: string
+  activationProfile: string
+  activationNoProfile: string
+  activationEvidence: string
+  activationNoEvidence: string
+  activationPlanGate: string
+  activationPlanGateOn: string
+  activationPlanGateOff: string
 }
 
 const pt: PlanCopy = {
@@ -99,6 +111,18 @@ const pt: PlanCopy = {
   dispatchDone: 'Tarefa encolada',
   gateOff: 'A execução continua desligada neste ambiente até uma decisão humana explícita.',
   notExecutedYet: 'Nenhuma tarefa foi executada por este plano.',
+  activationTitle: 'Estado real de ativação',
+  activationHint: 'Lido da API autenticada. Nenhum agente é declarado operativo por existir no catálogo.',
+  activationOperative: 'operativo',
+  activationRegistered: 'registrado',
+  activationMissing: 'não reconciliado',
+  activationProfile: 'Perfil',
+  activationNoProfile: 'SEM PERFIL',
+  activationEvidence: 'Evidência de trabalho real',
+  activationNoEvidence: 'SEM EVIDÊNCIA DEMONSTRADA',
+  activationPlanGate: 'Execução de planos',
+  activationPlanGateOn: 'AUTORIZADA',
+  activationPlanGateOff: 'DESATIVADA',
 }
 
 const es: PlanCopy = {
@@ -146,6 +170,18 @@ const es: PlanCopy = {
   dispatchDone: 'Tarea encolada',
   gateOff: 'La ejecución sigue apagada en este entorno hasta una decisión humana explícita.',
   notExecutedYet: 'Ninguna tarea fue ejecutada por este plan.',
+  activationTitle: 'Estado real de activación',
+  activationHint: 'Leído de la API autenticada. Ningún agente se declara operativo por existir en el catálogo.',
+  activationOperative: 'operativo',
+  activationRegistered: 'registrado',
+  activationMissing: 'no reconciliado',
+  activationProfile: 'Perfil',
+  activationNoProfile: 'SIN PERFIL',
+  activationEvidence: 'Evidencia de trabajo real',
+  activationNoEvidence: 'SIN EVIDENCIA DEMOSTRADA',
+  activationPlanGate: 'Ejecución de planes',
+  activationPlanGateOn: 'AUTORIZADA',
+  activationPlanGateOff: 'DESACTIVADA',
 }
 
 const en: PlanCopy = {
@@ -193,6 +229,18 @@ const en: PlanCopy = {
   dispatchDone: 'Task enqueued',
   gateOff: 'Execution stays off in this environment until an explicit human decision.',
   notExecutedYet: 'No task has been executed from this plan.',
+  activationTitle: 'Real activation state',
+  activationHint: 'Read from the authenticated API. No agent is declared operative for existing in the catalog.',
+  activationOperative: 'operative',
+  activationRegistered: 'registered',
+  activationMissing: 'not reconciled',
+  activationProfile: 'Profile',
+  activationNoProfile: 'NO PROFILE',
+  activationEvidence: 'Real work evidence',
+  activationNoEvidence: 'NO DEMONSTRATED EVIDENCE',
+  activationPlanGate: 'Plan execution',
+  activationPlanGateOn: 'AUTHORIZED',
+  activationPlanGateOff: 'DISABLED',
 }
 
 export const PLAN_COPY: { 'pt-BR': PlanCopy; es: PlanCopy; en: PlanCopy } = { 'pt-BR': pt, es, en }
