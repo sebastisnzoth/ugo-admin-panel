@@ -40,8 +40,11 @@ test('the schema is idempotent and its catalog is the canonical 13 departments',
     await applyMigrations(db) // second application must be a no-op, not an error
     const departments = await db.query('select id, name from hive.departments order by id')
     assert.deepEqual(departments.rows.map(row => row.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14])
+    // 6 ajustes de la cola + los interruptores explícitos de etapa 8. La ejecución de planes
+    // nace DESACTIVADA: aplicarla no autoriza nada por sí solo.
     const settings = await db.query(`select count(*)::int as n from hive.settings`)
-    assert.equal(settings.rows[0].n, 6)
+    assert.equal(settings.rows[0].n, 7)
+    assert.equal((await db.query(`select value #>> '{}' as v from hive.settings where key = 'plan_execution_authorized'`)).rows[0].v, 'false')
     // The destination gate records which project this database belongs to.
     assert.equal((await db.query(`select value from hive.meta where key='neon_project_id'`)).rows[0].value, 'dry-heart-24391962')
     // A non-empty base is never assumed: applying twice must not multiply the census.
