@@ -86,4 +86,4 @@ jobs:
 
       - name: Never leave a token behind
         if: always()
-        run: echo "Sin credenciales persistidas: la URL sólo existió en el entorno del paso."
+        run: echo "Sin credenciales persistidas. La URL sólo existió en el entorno del paso."

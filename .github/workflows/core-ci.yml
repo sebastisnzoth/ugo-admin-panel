@@ -10,6 +10,9 @@ on:
       - 'feat/**'
       - 'perf/**'
       - 'security/**'
+      # Rama de trabajo de Arena: sin esto la puerta real (tests, build, npm audit) no
+      # corría nunca en las ramas donde se hace el trabajo, y sólo quedaba evidencia local.
+      - 'arena/**'
 
 concurrency:
   group: ugo-core-ci-${{ github.event.pull_request.head.sha || github.sha }}
