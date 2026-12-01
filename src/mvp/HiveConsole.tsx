@@ -5,7 +5,7 @@ import{HIVE_CATALOG,HIVE_QUOTA_POLICY}from'./hiveCatalog'
 import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,type HiveSnapshot}from'./hiveConsoleApi'
 import{planCopy,planStatusLabel}from'./hivePlanCopy'
 import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
-import{SafeMarkdown}from'./HiveMarkdown'
+import{SafeMarkdown}from'./HiveMarkdownView'
 import'./hive-console.css'
 
 const STATUS_TIMEOUT_MS=8000
