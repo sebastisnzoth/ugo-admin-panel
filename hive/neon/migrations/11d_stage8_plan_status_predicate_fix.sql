@@ -4,11 +4,12 @@
 --
 --   ... AND p.plan->>'status'<>'BLOCKED'
 --
--- Los planes que guarda `console_save_plan` NO llevan la clave `status` salvo que estén
--- bloqueados. Con la clave ausente, `p.plan->>'status'` es NULL, `NULL <> 'BLOCKED'` es NULL y
--- la fila desaparece del WHERE: la función devolvía NULL para TODO plan normal, así que el
--- worker sólo podía negarse a delegar (DELEGATION_REFUSED) y la integración no podía funcionar
--- aunque el resto estuviera correcto.
+-- El planificador de la consola siempre escribe `status`, así que para ese camino la
+-- comparación funcionaba. Pero `console_save_plan` acepta cualquier plan jsonb y hay filas
+-- guardadas por scripts, pruebas y versiones anteriores que no traen la clave. Con la clave
+-- ausente, `p.plan->>'status'` es NULL, `NULL <> 'BLOCKED'` es NULL y la fila desaparece del
+-- WHERE: la función devolvía NULL y el worker se negaba a delegar (DELEGATION_REFUSED) sobre un
+-- plan perfectamente válido.
 --
 -- Se corrige con `coalesce(..., '')`: "sin estado" significa "no bloqueado", que es lo que
 -- corresponde, y el plan que sí declara BLOCKED sigue bloqueado. Misma firma, mismos permisos,

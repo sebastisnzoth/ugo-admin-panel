@@ -179,11 +179,12 @@ Dos defectos reales se encontraron y se corrigieron en este turno:
    se negaba y ningún trabajo de plan podía delegar. Ahora pasa el trabajo reservado, el worker
    y el token que devolvió `reserve_job`.
 2. **El predicado del estado del plan era sensible a NULL.** 11c comparaba
-   `p.plan->>'status' <> 'BLOCKED'`; los planes que guarda `console_save_plan` no llevan la
-   clave `status` salvo que estén bloqueados, así que la comparación daba NULL y la función
-   devolvía NULL para **todo** plan normal. 11c ya está aplicada en Neon TEST, así que el
-   arreglo va en una migración nueva (`11d`), con la misma firma y los mismos permisos: el
-   histórico de migraciones no se reescribe.
+   `p.plan->>'status' <> 'BLOCKED'`. El planificador de la consola siempre escribe `status`, así
+   que ese camino funcionaba; pero `console_save_plan` acepta cualquier `jsonb` y hay planes
+   guardados por scripts, pruebas y versiones anteriores sin esa clave. Sin la clave, la
+   comparación da NULL y la función devuelve NULL: el worker se niega a delegar sobre un plan
+   válido. 11c ya está aplicada en Neon TEST, así que el arreglo va en una migración nueva
+   (`11d`), con la misma firma y los mismos permisos: el histórico no se reescribe.
 
 El contexto devuelve el **contenido** del perfil (cuerpo, clave, revisión y verificación), no
 sólo la clave. El prompt de delegación lo incluye entre marcas explícitas, y
