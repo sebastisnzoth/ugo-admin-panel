@@ -129,6 +129,16 @@ async function postJson(url, body, headers, timeoutMs, fetchImpl = globalThis.fe
   }
 }
 
+/**
+ * Cabecera de autorización para el proveedor local. La clave puede venir de la configuración
+ * validada (preferido) o del entorno (compatibilidad con adaptadores existentes). La ausencia
+ * de clave no es un error: muchos servidores locales no la exigen.
+ */
+function localAuthHeader(config) {
+  const key = String(config.localProviderApiKey || process.env.HIVE_LOCAL_PROVIDER_API_KEY || '').trim()
+  return key ? { authorization: `Bearer ${key}` } : {}
+}
+
 const adapters = {
   /** Proveedor de pruebas: HTTP real contra un servidor local, sin red externa ni coste. */
   mock: {
@@ -220,9 +230,7 @@ const adapters = {
             messages: [{ role: 'user', content: prompt }],
             max_tokens: 512,
             stream: false,
-          }, process.env.HIVE_LOCAL_PROVIDER_API_KEY
-            ? { authorization: `Bearer ${process.env.HIVE_LOCAL_PROVIDER_API_KEY}` }
-            : {}, config.requestTimeoutMs, guarded)
+          }, localAuthHeader(config), config.requestTimeoutMs, guarded)
         : await postJson(`${base}/api/complete`,
             { prompt, model: config.localProviderModel, max_tokens: 512 }, {}, config.requestTimeoutMs, guarded)
       const upstream = classifyUpstream(body.upstream ?? body.provider_upstream, body.upstream_billing ?? body.billing)

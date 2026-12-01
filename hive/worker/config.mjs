@@ -66,6 +66,8 @@ export function loadConfig(env = process.env, argv = []) {
     // `openai` = POST /v1/chat/completions (compatible con FreeLLMAPI/OpenClaw y cualquier
     // servidor OpenAI-like en loopback).
     localProviderShape: env.HIVE_LOCAL_PROVIDER_SHAPE || 'hive',
+    localProviderApiKey: env.HIVE_LOCAL_PROVIDER_API_KEY || '',
+    localCostAcknowledged: env.HIVE_LOCAL_COST_POLICY === 'ACCEPT_REPORTED_OR_UNKNOWN_TEST',
   }
   if (config.once) { config.maxIterations = Math.max(1, Math.min(config.maxIterations, 1000)) }
   return config

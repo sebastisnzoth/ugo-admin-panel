@@ -38,8 +38,13 @@ export function verdict({ result, job, config, latencyMs, budget }) {
   if (Number.isFinite(totalTokens) && totalTokens > JUDGE_RULES.maxTotalTokens) reject('USAGE_OVER_LIMIT', `${totalTokens}`)
   // El coste no se asume: exige una declaración verificable del proveedor.
   const cost = result.cost ?? { state: 'UNVERIFIED', value: null, source: 'missing' }
-  if (cost.state === 'COST_NON_ZERO') reject('COST_NOT_ZERO', `${cost.value} USD (${cost.source})`)
-  if (cost.state !== 'VERIFIED_ZERO') reject('COST_UNVERIFIED', cost.reason ?? 'el proveedor no declaró coste 0')
+  // Explicit TEST opt-in, restricted to the authenticated local FreeLLMAPI gateway.
+  const acceptedLocalCost = config.localCostAcknowledged === true && config.provider === 'local' &&
+    config.localProviderUrl === 'http://127.0.0.1:3001' && config.localProviderShape === 'openai' &&
+    config.localProviderApproved === 'APROBADO' && Boolean(config.localProviderApiKey) &&
+    result.provider === 'local' && ['UNVERIFIED', 'COST_NON_ZERO', 'VERIFIED_ZERO'].includes(cost.state)
+  if (!acceptedLocalCost && cost.state === 'COST_NON_ZERO') reject('COST_NOT_ZERO', `${cost.value} USD (${cost.source})`)
+  if (!acceptedLocalCost && cost.state !== 'VERIFIED_ZERO') reject('COST_UNVERIFIED', cost.reason ?? 'el proveedor no declaró coste 0')
 
   if (!Number.isFinite(latencyMs) || latencyMs < 0 || latencyMs > JUDGE_RULES.maxLatencyMs) reject('LATENCY_INVALID', String(latencyMs))
   if (!job?.id || !job?.idempotency_key) reject('JOB_NOT_TRACEABLE', 'sin id/idempotency_key no hay evidencia')
@@ -71,7 +76,8 @@ export function verdict({ result, job, config, latencyMs, budget }) {
       latency_ms: Math.round(latencyMs),
       text_chars: text.length,
       cost: { state: cost.state, value: cost.value, source: cost.source },
-      cost_usd: cost.state === 'VERIFIED_ZERO' ? 0 : null,
+      cost_usd: cost.state === 'VERIFIED_ZERO' ? 0 : cost.state === 'COST_NON_ZERO' ? cost.value : null,
+      cost_policy: acceptedLocalCost ? 'TEST_USER_ACKNOWLEDGED' : 'VERIFIED_ZERO_REQUIRED',
     },
   }
 }

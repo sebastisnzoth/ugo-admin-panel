@@ -122,4 +122,4 @@ if (out) {
   writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
 }
 console.log(redact(JSON.stringify(report, null, 2)))
-process.exit(report.ok && report.cost?.state === 'VERIFIED_ZERO' && !report.secrets_exposed ? 0 : 5)
+process.exit(report.ok && (report.cost?.state === 'VERIFIED_ZERO' || report.job.judge?.cost_policy === 'TEST_USER_ACKNOWLEDGED') && !report.secrets_exposed ? 0 : 5)
