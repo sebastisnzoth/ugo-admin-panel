@@ -22,6 +22,9 @@ import { redact } from '../worker/config.mjs'
  */
 export const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
   'https://sebastisnzoth.github.io',
+  // Super Admin TEST autorizado (Vercel). Sin esta entrada el navegador queda bloqueado por
+  // CORS y la consola no puede ni leer la instantánea ni generar planes.
+  'https://ugo-admin-panel-public-dev-test-sebastisnzoths-projects.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
 ])

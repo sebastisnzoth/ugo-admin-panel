@@ -155,8 +155,19 @@ export function parseHiveSnapshot(payload: unknown): HiveSnapshot | null {
   }
 }
 
+/**
+ * URL pública del endpoint de consola (Render TEST). No es secreto: el servidor exige JWT de
+ * Supabase con rol superadmin y sólo acepta los orígenes declarados.
+ *
+ * Antes dependía EXCLUSIVAMENTE de `VITE_HIVE_CONSOLE_API`, que no está definida en el
+ * entorno de Vercel: la consola quedaba "no configurada" y la planificación desplegada era
+ * inalcanzable. Se fija el servicio autorizado como valor por defecto y la variable de
+ * entorno lo puede sobrescribir (por ejemplo, para probar contra otra instancia TEST).
+ */
+const DEFAULT_HIVE_CONSOLE_ENDPOINT = 'https://ugo-hive-console-api.onrender.com'
+
 export const HIVE_CONSOLE_ENDPOINT = String(
-  (import.meta.env?.VITE_HIVE_CONSOLE_API as string | undefined) ?? '',
+  (import.meta.env?.VITE_HIVE_CONSOLE_API as string | undefined) || DEFAULT_HIVE_CONSOLE_ENDPOINT,
 ).trim().replace(/\/$/, '')
 
 export type HiveSnapshotError = 'NOT_CONFIGURED' | 'AUTH_REQUIRED' | 'FORBIDDEN' | 'TIMEOUT' | 'UNAVAILABLE' | 'INVALID'

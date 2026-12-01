@@ -81,3 +81,22 @@ petición**. La base no se toca y el interruptor de emergencia sigue disponible.
 **USD 0** en las tres piezas: Render Free no cobra sin método de pago; Neon TEST ya estaba;
 la inferencia es local. Al agotar 750 h, Render suspende los servicios gratuitos del espacio
 hasta el mes siguiente: degradación, nunca un cargo.
+
+## 7. Origen y endpoint fijados para el Super Admin TEST (2026-12-01)
+
+Dos valores dejaron de ser "configuración pendiente" y pasaron a ser contrato comprobado:
+
+| Valor | Dónde vive | Por qué |
+|---|---|---|
+| `https://ugo-hive-console-api.onrender.com` | `src/mvp/hiveConsoleApi.ts` (`DEFAULT_HIVE_CONSOLE_ENDPOINT`) | es una URL pública, no un secreto. Antes sólo existía `VITE_HIVE_CONSOLE_API` y, al no estar definida en Vercel, la consola desplegada no hacía **ninguna** petición. `VITE_HIVE_CONSOLE_API` sigue sobrescribiéndola. |
+| `https://ugo-admin-panel-public-dev-test-sebastisnzoths-projects.vercel.app` | `hive/console-api/server.mjs` (`DEFAULT_ALLOWED_ORIGINS`) | sin este origen el navegador recibía `403 ORIGIN_DENIED` en el preflight: el JWT era válido pero la consola no podía leer ni planificar. |
+
+Reglas que NO cambian: la lista sigue siendo cerrada (se compara el origen exacto, no el
+sufijo `.vercel.app`), `HIVE_CONSOLE_ALLOWED_ORIGINS` sólo **añade** orígenes http(s) sin ruta,
+y un comodín sigue siendo `CONFIG_ERROR`. Está cubierto por
+`tests/hive/console-api.test.mjs` → «orígenes: el Super Admin TEST autorizado (Vercel) puede
+leer y planificar, con preflight», incluido el rechazo de un origen parecido.
+
+Si el dominio de Vercel TEST cambia, hay que actualizar la lista por defecto en el mismo
+commit que el frontend: un despliegue del backend sin el origen nuevo vuelve a bloquear la
+consola, y es preferible que lo diga el servidor a que falle en silencio en el navegador.

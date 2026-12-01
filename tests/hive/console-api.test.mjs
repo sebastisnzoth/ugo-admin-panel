@@ -246,6 +246,50 @@ test('orígenes: la lista por defecto sigue siendo sólo la del frontend real', 
   assert.equal(typeof handler, 'function')
 })
 
+test('orígenes: el Super Admin TEST autorizado (Vercel) puede leer y planificar, con preflight', async () => {
+  // Regresión: el origen real del Super Admin no estaba en la lista por defecto y el navegador
+  // quedaba bloqueado por CORS aunque el JWT fuera válido. Ahora debe entrar sin configuración.
+  const origin = 'https://ugo-admin-panel-public-dev-test-sebastian-projects.vercel.app'
+  const allowed = [...ALLOWED_ORIGINS]
+  const handler = createHiveConsoleApi({
+    reader: readerOf(normalizeSnapshot(VALID)),
+    verifyToken: superadmin,
+    allowedOrigins: allowed,
+    orders: { list: () => [], listPlans: () => [], plan: () => ({ mode: 'PLAN_ONLY' }) },
+  })
+  const authorizedOrigin = [...allowed].find(value => value.endsWith('.vercel.app'))
+  assert.ok(authorizedOrigin, 'la lista por defecto debe incluir el Super Admin TEST de Vercel')
+  assert.equal(authorizedOrigin, 'https://ugo-admin-panel-public-dev-test-sebastisnzoths-projects.vercel.app')
+
+  await withServer(handler, async base => {
+    const preflight = await fetch(`${base}/api/hive/plans`, {
+      method: 'OPTIONS', headers: { origin: authorizedOrigin, 'access-control-request-method': 'POST' },
+    })
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers.get('access-control-allow-origin'), authorizedOrigin)
+    assert.match(preflight.headers.get('access-control-allow-methods'), /POST/)
+
+    const read = await fetch(`${base}/api/hive/snapshot`, { headers: { authorization: token, origin: authorizedOrigin } })
+    assert.equal(read.status, 200)
+    assert.equal(read.headers.get('access-control-allow-origin'), authorizedOrigin)
+
+    const post = await fetch(`${base}/api/hive/plans`, {
+      method: 'POST',
+      headers: { authorization: token, origin: authorizedOrigin, 'content-type': 'application/json' },
+      body: JSON.stringify({ request_id: '99999999-9999-4999-8999-999999999999', prompt: 'Análisis Pix' }),
+    })
+    assert.equal(post.status, 200)
+    assert.equal((await post.json()).mode, 'PLAN_ONLY')
+
+    // Un origen parecido pero ajeno sigue rechazado: no se acepta por sufijo.
+    const lookalike = await fetch(`${base}/api/hive/snapshot`, {
+      headers: { authorization: token, origin: 'https://ugo-admin-panel-public-dev-test-sebastian-projects.vercel.app' },
+    })
+    assert.equal(lookalike.status, 403)
+    assert.equal((await lookalike.json()).code, 'ORIGIN_DENIED')
+  })
+})
+
 test('orígenes: una lista extra configurada se aplica y el resto se rechaza', async () => {
   const handler = createHiveConsoleApi({
     reader: readerOf(normalizeSnapshot(VALID)),
