@@ -87,8 +87,17 @@ Reglas del trigger que no se pueden saltar:
 | `06_functions.sql` | `enqueue_job` (exige `prompt`), `reserve_job` (sólo agentes operativos), `heartbeat_job`, `complete_job`, `fail_job` (valida vencimiento), `recover_expired_leases`, `queue_metrics`, `lease_state`. |
 | `07_grants.sql` | Privilegios mínimos por rol; sin `EXECUTE` para `PUBLIC`. |
 | `08_verify.sql` | Lanza excepción si falta algo, si **una tarea terminada quedó encolada**, si hay tareas sin `prompt`, si `agent_key` está duplicado, o si algún `status` sale del dominio real o no proyecta su `state`. |
+| `09_stage7_knowledge.sql` | Memoria departamental versionada (`hive.knowledge_revision`). |
+| `09b_stage8_console_roles.sql` | Rol de consola (`hive_console_writer`) con `USAGE` sobre el esquema y permisos sólo de función. |
+| `10_stage7_quality_review.sql` | Revisión de calidad de Judge y reevaluación independiente (`hive.job_quality_review`). |
+| `11_stage8_department_plans.sql` | Planes persistentes (`hive.department_plans`) y sus funciones de consola. |
+| `11b_stage8_plan_authorization.sql` | Autorización de ejecución de planes, despacho por tarea y `emergency_stop` declarado como fila. |
 
 ## Uso
+
+El paquete completo son **14 archivos** (`00` … `11b`). `apply.sh` los enumera y, antes de
+conectar, contrasta esa lista con el directorio: si se añade una migración sin enumerarla,
+aborta en vez de aplicar el paquete a medias.
 
 ```bash
 hive/neon/apply.sh preflight            # inventario real: agentes, status, tareas

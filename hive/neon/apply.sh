@@ -47,6 +47,45 @@ fi
 export PGOPTIONS="$SETTINGS"
 PSQL=(psql "$HIVE_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -X -q)
 
+# Lista explícita y ordenada del paquete. Se contrasta con el directorio ANTES de conectar:
+# si alguien añade una migración y no la enumera aquí, esto falla en vez de aplicar el paquete
+# a medias. Es exactamente lo que dejó 09…11b fuera del paquete sin que se notara.
+MIGRATIONS=(
+  00_destination_and_meta.sql
+  01_roles.sql
+  02_catalog.sql
+  03_queue.sql
+  04_job_effects.sql
+  05_provider_budget.sql
+  06_functions.sql
+  07_grants.sql
+  08_verify.sql
+  09_stage7_knowledge.sql
+  09b_stage8_console_roles.sql
+  10_stage7_quality_review.sql
+  11_stage8_department_plans.sql
+  11b_stage8_plan_authorization.sql
+)
+
+validate_migrations() {
+  local name
+  missing_on_disk=()
+  for name in "${MIGRATIONS[@]}"; do
+    [ -f "$DIR/migrations/$name" ] || missing_on_disk+=("$name")
+  done
+  if [ ${#missing_on_disk[@]} -gt 0 ]; then
+    echo "ERROR: la lista de apply.sh nombra migraciones que no existen: ${missing_on_disk[*]}" >&2
+    exit 1
+  fi
+  listed="$(printf '%s\n' "${MIGRATIONS[@]}" | sort)"
+  on_disk="$(cd "$DIR/migrations" && ls -1 *.sql | sort)"
+  if [ "$listed" != "$on_disk" ]; then
+    echo "ERROR: hay migraciones en disco que apply.sh no aplicaría (o al revés)." >&2
+    diff <(printf '%s\n' "$on_disk") <(printf '%s\n' "$listed") >&2 || true
+    exit 1
+  fi
+}
+
 case "$ACTION" in
   preflight)
     "${PSQL[@]}" -f "$DIR/preflight.sql"
@@ -55,20 +94,16 @@ case "$ACTION" in
     "${PSQL[@]}" -f "$DIR/migrations/08_verify.sql"
     ;;
   apply)
+    validate_migrations
     echo "== preflight (solo lectura) =="
     "${PSQL[@]}" -f "$DIR/preflight.sql" | tail -n 40
     echo "== aplicando migraciones en una única transacción =="
+    FILES=()
+    for name in "${MIGRATIONS[@]}"; do FILES+=(-f "$DIR/migrations/$name"); done
+    echo "== ${#MIGRATIONS[@]} migraciones, en este orden =="
+    printf '   %s\n' "${MIGRATIONS[@]}"
     # --single-transaction: cualquier error revierte TODO. Nada queda a medias.
-    "${PSQL[@]}" --single-transaction \
-      -f "$DIR/migrations/00_destination_and_meta.sql" \
-      -f "$DIR/migrations/01_roles.sql" \
-      -f "$DIR/migrations/02_catalog.sql" \
-      -f "$DIR/migrations/03_queue.sql" \
-      -f "$DIR/migrations/04_job_effects.sql" \
-      -f "$DIR/migrations/05_provider_budget.sql" \
-      -f "$DIR/migrations/06_functions.sql" \
-      -f "$DIR/migrations/07_grants.sql" \
-      -f "$DIR/migrations/08_verify.sql"
+    "${PSQL[@]}" --single-transaction "${FILES[@]}"
     echo "== estado final =="
     "${PSQL[@]}" -At -F' | ' \
       -c "select 'schema_version', value from hive.meta where key='schema_version'" \
@@ -80,6 +115,10 @@ case "$ACTION" in
       -c "select 'jobs', count(*) from hive.jobs" \
       -c "select 'jobs_finished', count(*) from hive.jobs where state in ('SUCCEEDED','FAILED','CANCELLED')" \
       -c "select 'jobs_queued', count(*) from hive.jobs where state='QUEUED'" \
+      -c "select 'department_plans', count(*) from hive.department_plans" \
+      -c "select 'plan_authorization', count(*) from hive.plan_authorization" \
+      -c "select 'plan_execution_authorized', value #>> '{}' from hive.settings where key='plan_execution_authorized'" \
+      -c "select 'emergency_stop', coalesce((select value #>> '{}' from hive.settings where key='emergency_stop'), 'ausente')" \
       -c "select 'queue', hive.queue_metrics()::text"
     ;;
   *)
