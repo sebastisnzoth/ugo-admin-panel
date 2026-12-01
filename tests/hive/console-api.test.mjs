@@ -271,3 +271,32 @@ test('orígenes: una lista extra configurada se aplica y el resto se rechaza', a
     assert.equal(preflightDenied.status, 403)
   })
 })
+
+test('TEST orders require active superadmin, exact origin, bounded JSON and idempotency key',async()=>{
+ const origin='https://test.example'
+ const uid='12345678-1234-1234-1234-123456789abc'
+ const request='87654321-1234-1234-1234-123456789abc'
+ let identity={userId:uid,superadmin:true,active:true}
+ let calls=[]
+ const orders={list:user=>{assert.equal(user,uid);return []},submit:(user,id,prompt)=>{calls.push({user,id,prompt});return {accepted:true,state:'QUEUED',job_id:request}}}
+ const handler=createHiveConsoleApi({reader:readerOf(normalizeSnapshot(VALID)),verifyToken:async()=>identity,allowedOrigins:[origin],orders})
+ await withServer(handler,async base=>{
+  const url=base+'/api/hive/orders'
+  const headers={authorization:token,origin,'content-type':'application/json'}
+  const post=(body,h=headers)=>fetch(url,{method:'POST',headers:h,body:JSON.stringify(body)})
+  assert.equal((await fetch(url)).status,401)
+  assert.equal((await post({request_id:request,prompt:'test'}, {...headers,origin:'https://evil.example'})).status,403)
+  identity={...identity,superadmin:false}
+  assert.equal((await post({request_id:request,prompt:'test'})).status,403)
+  identity={...identity,superadmin:true}
+  assert.equal((await post({request_id:'bad',prompt:'test'})).status,400)
+  assert.equal((await post({request_id:request,prompt:'x'.repeat(5000)})).status,413)
+  assert.equal(calls.length,0)
+  const ok=await post({request_id:request,prompt:' test ',user_id:'forged'})
+  assert.equal(ok.status,202)
+  assert.deepEqual(calls,[{user:uid,id:request,prompt:'test'}])
+  const list=await fetch(url,{headers})
+  assert.equal(list.status,200)
+  assert.deepEqual(await list.json(),{environment:'TEST',orders:[]})
+ })
+})
