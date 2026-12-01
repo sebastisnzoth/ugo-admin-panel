@@ -3,6 +3,8 @@ import{supabase}from'../lib/supabase'
 import{useLocale}from'../i18n/locale'
 import{HIVE_CATALOG,HIVE_QUOTA_POLICY}from'./hiveCatalog'
 import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,type HiveSnapshot}from'./hiveConsoleApi'
+import{planCopy,planStatusLabel}from'./hivePlanCopy'
+import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
 import'./hive-console.css'
 
 const STATUS_TIMEOUT_MS=8000
@@ -49,9 +51,57 @@ const translations={
 } as const
 type HiveStatus={environment:string;backend:{reachable:boolean;state?:'ONLINE'|'TIMEOUT'|'HTTP_ERROR'|'NETWORK_ERROR';http_status?:number|null;checked_at:string;latency_ms:number};backup:{state:string;version?:string;bytes?:number;created_at?:string};inference:{state:string};autonomy:{state:string}}
 type Tab='overview'|'chat'|'departments'
+type OrderView={
+ id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string
+ independent_review?:{evaluator_version:string;reviewed_at:string;evaluation:{functional_status:string;controls?:number;reasons?:string[];method?:string}}|null
+ evaluation?:{
+  functional_status?:string|null;judge_version?:string|null
+  functional_review?:{profile?:string;controls?:number;reasons?:string[];contract_coverage?:boolean}|null
+  context_records?:{key:string;revision:number}[]|null;specialist_tokens?:number|null
+  acceptance_profile?:string|null
+  quality_evidence?:{criteria_present?:boolean;numbered_controls?:number;requires_independent_review?:boolean}|null
+  delegation_verified?:boolean|null;lead_tokens?:number|null;cache_read_tokens?:number|null
+  accounting_status?:string|null;cost_policy?:string|null;cost_usd?:number|null;context_version?:string|null
+ }|null
+}
+// Una orden se lee en cuatro bloques distintos (orden, respuesta, evaluación, reavaluación)
+// para que no se confundan entre sí. Nada se pinta como "éxito" si Judge no lo dijo.
+function OrderCard({order,chat}:{order:OrderView;chat:ChatCopy}){
+ const evaluation=order.evaluation
+ const controls=evaluation?.functional_review?.controls
+ const fallbackControls=Math.min(3,new Set(Array.from((order.response||'').matchAll(/^\s*(?:#{1,6}\s*)?(?:\*\*)?CONTROL\s+([1-3])\b/gim),match=>match[1])).size)
+ return <article className="ugo-hive-order" data-state={order.state}>
+  <header className="ugo-hive-order-head"><span className="ugo-hive-order-state">{order.state}</span><time dateTime={order.created_at}>{order.created_at}</time></header>
+  <p className="ugo-hive-order-prompt">{order.prompt}</p>
+  {order.response?<p className="ugo-hive-order-response">{order.response}</p>:<p className="ugo-hive-order-pending">{chat.noResponseYet}</p>}
+  {evaluation?<section className="ugo-hive-evaluation" aria-label={chat.executionEvidence}>
+   <div className="ugo-hive-evaluation-head"><strong>{chat.functionalQuality}</strong><span className={'ugo-hive-badge ugo-hive-badge-'+judgeSeverity(evaluation.functional_status)}>{judgeStatusLabel(evaluation.functional_status,chat)}</span></div>
+   {evaluation.judge_version?<div><span>{chat.judge}</span> {evaluation.judge_version}</div>:null}
+   {evaluation.functional_review?.profile?<div><span>{chat.profile}</span> {evaluation.functional_review.profile}</div>:null}
+   {evaluation.functional_review?.reasons?.length?<div><span>{chat.reviewReasons}</span><ul>{evaluation.functional_review.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul></div>:null}
+   {evaluation.context_records?.length?<div><span>{chat.contextSources}</span> {evaluation.context_records.map(record=>record.key+'@'+record.revision).join(', ')}</div>:null}
+   {evaluation.context_version?<div><span>{chat.contextVersion}</span> {evaluation.context_version}</div>:null}
+   <div><span>{chat.specialistTokens}</span> {evaluation.specialist_tokens??chat.unknown}</div>
+   {evaluation.delegation_verified===true?<div>{chat.delegationVerified}</div>:null}
+   {evaluation.quality_evidence?<div><span>{chat.qaControls}</span> {(controls??fallbackControls)}/3 · {chat.independentRequired}</div>:null}
+   <div><span>{chat.leadTokens}</span> {evaluation.lead_tokens??'—'} · {chat.cache} {evaluation.cache_read_tokens??'—'}</div>
+   <div><span>{chat.totalCost}</span> {evaluation.cost_usd==null?chat.unknown:'USD '+evaluation.cost_usd} · {evaluation.accounting_status??'—'}</div>
+  </section>:null}
+  {order.independent_review?<section className="ugo-hive-reassessment">
+   <div className="ugo-hive-evaluation-head"><strong>{chat.independentReassessment}</strong><span className={'ugo-hive-badge ugo-hive-badge-'+judgeSeverity(order.independent_review.evaluation.functional_status)}>{judgeStatusLabel(order.independent_review.evaluation.functional_status,chat)}</span></div>
+   <div><span>{chat.subsequentVerdict}</span> {order.independent_review.evaluation.functional_status}</div>
+   <div>{chat.judge} {order.independent_review.evaluator_version} · {order.independent_review.reviewed_at}</div>
+   {order.independent_review.evaluation.reasons?.length?<ul>{order.independent_review.evaluation.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>:null}
+   <small>{chat.originalPreserved}</small>
+  </section>:null}
+  {order.last_error?<small className="ugo-hive-order-error">{order.last_error}</small>:null}
+ </article>
+}
 export function HiveConsole(){
  const{locale}=useLocale()
  const tr=locale.startsWith('pt')?translations['pt-BR']:locale.startsWith('es')?translations.es:translations.en
+ const copy=planCopy(locale)
+ const chat=chatCopy(locale)
  const ui=locale.startsWith('pt')?{title:'Ordens TEST · Direção executiva',hint:'Análise textual experimental. Uma ordem por dia UTC. Custo e consumo total não verificados.',send:'Enviar ordem',refresh:'Atualizar ordens',empty:'Nenhuma ordem enviada.',wait:'Enviando…',error:'Não foi possível concluir',ready:'ORDENS TEST DISPONÍVEIS',unavailable:'ORDENS TEST INDISPONÍVEIS',placeholder:'Descreva a tarefa de análise'}:locale.startsWith('es')?{title:'Órdenes TEST · Dirección ejecutiva',hint:'Análisis textual experimental. Una orden por día UTC. Coste y consumo total no verificados.',send:'Enviar orden',refresh:'Actualizar órdenes',empty:'Sin órdenes enviadas.',wait:'Enviando…',error:'No se pudo completar',ready:'ÓRDENES TEST DISPONIBLES',unavailable:'ÓRDENES TEST NO DISPONIBLES',placeholder:'Describe la tarea de análisis'}:{title:'TEST orders · Executive direction',hint:'Experimental text analysis. One order per UTC day. Total cost and usage unverified.',send:'Send order',refresh:'Refresh orders',empty:'No submitted orders.',wait:'Sending…',error:'Request unsuccessful',ready:'TEST ORDERS AVAILABLE',unavailable:'TEST ORDERS UNAVAILABLE',placeholder:'Describe the analysis task'}
  type Order={id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string;independent_review?:{evaluator_version:string;reviewed_at:string;evaluation:{functional_status:string;controls?:number;reasons?:string[];method?:string}}|null;evaluation?:{functional_status?:string|null;judge_version?:string|null;functional_review?:{profile?:string;controls?:number;reasons?:string[];contract_coverage?:boolean}|null;context_records?:{key:string;revision:number}[]|null;specialist_tokens?:number|null;acceptance_profile?:string|null;quality_evidence?:{criteria_present?:boolean;numbered_controls?:number;requires_independent_review?:boolean}|null;delegation_verified?:boolean|null;lead_tokens?:number|null;cache_read_tokens?:number|null;accounting_status?:string|null;cost_policy?:string|null;cost_usd?:number|null;context_version?:string|null}|null}
  type Plan={request_id:string;prompt:string;created_at:string;plan:{version:string;mode:string;status:string;execution_authorized:false;tasks:{task_key:string;department_id:number;agent_key:string;catalog_state:string;depends_on:string[];profile?:{key:string;revision:number}|null;status:string}[]}}
@@ -65,11 +115,15 @@ export function HiveConsole(){
  const[orderError,setOrderError]=useState('')
  const[message,setMessage]=useState('')
  const[requestId,setRequestId]=useState('')
+ // Órdenes y planes son las DOS únicas rutas de la consola: se nombran explícitamente
+ // para que ninguna ruta interpolada pueda apuntar a otro endpoint del backend.
+ const PLAN_ROUTE='/api/hive/plans'
+ const ORDERS_ROUTE='/api/hive/orders'
  const requestOrders=async(method:'GET'|'POST',body?:{request_id:string;prompt:string},route:'orders'|'plans'='orders')=>{
   const {data}=await supabase.auth.getSession()
   const token=data.session?.access_token
   if(!token||!HIVE_CONSOLE_ENDPOINT)throw new Error('AUTH_REQUIRED')
-  const response=await fetch(HIVE_CONSOLE_ENDPOINT+'/api/hive/'+route,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000),cache:'no-store',redirect:'error'})
+  const response=await fetch(HIVE_CONSOLE_ENDPOINT+(route==='plans'?PLAN_ROUTE:ORDERS_ROUTE),{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000),cache:'no-store',redirect:'error'})
   const result=await response.json()
   if(!response.ok)throw new Error(typeof result.code==='string'?result.code:'ORDER_UNAVAILABLE')
   return result
@@ -183,17 +237,37 @@ export function HiveConsole(){
   {tab==='chat'&&<section className="ugo-hive-panel ugo-hive-chat">
    <div className="ugo-hive-chat-title"><div><h2>{ui.title}</h2><p>{ui.hint}</p></div><span>{ordersReady?ui.ready:ui.unavailable}</span></div>
    <div role="status" aria-live="polite">{orderError?ui.error+' · '+orderError:null}{pendingOrderIds?<p>{autoExpired?(locale.startsWith('pt')?'Atualização automática pausada. Consulte novamente.':locale.startsWith('es')?'Actualización automática pausada. Consultá nuevamente.':'Automatic refresh paused. Check again.'):(locale.startsWith('pt')?'Processando ordem… A resposta ou erro aparecerá automaticamente.':locale.startsWith('es')?'Procesando orden… La respuesta o el error aparecerá automáticamente.':'Processing order… Response or error will appear automatically.')}</p>:null}</div>
-   <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:orders.map(order=><article key={order.id}><strong>{order.state}</strong><p style={{whiteSpace:'pre-wrap'}}>{order.prompt}</p>{order.response?<p style={{whiteSpace:'pre-wrap'}}>{order.response}</p>:null}{order.evaluation&&<div style={{borderTop:'1px solid currentColor',paddingTop:8,marginTop:8,fontSize:13,lineHeight:1.6}}><div>{locale.startsWith('pt')?'Qualidade funcional':locale.startsWith('es')?'Calidad funcional':'Functional quality'}: <strong style={{display:'inline-block',padding:'2px 8px',borderRadius:6,border:'1px solid currentColor',background:order.evaluation.functional_status==='INCORRECT'?'#7f1d1d':order.evaluation.functional_status==='VERIFIED'?'#14532d':['INCOMPLETE','BLOCKED','REVIEW_REQUIRED'].includes(order.evaluation.functional_status||'')?'#713f12':'#334155',color:'#fff'}}>{order.evaluation.functional_status||'NOT_EVALUATED'}</strong></div>{order.evaluation.judge_version&&<div>Judge: {order.evaluation.judge_version}</div>}{order.evaluation.functional_review?.profile&&<div>{locale.startsWith('pt')?'Perfil':locale.startsWith('es')?'Perfil':'Profile'}: {order.evaluation.functional_review.profile}</div>}{order.evaluation.functional_review?.reasons?.length?<div><strong>{locale.startsWith('pt')?'Motivos da avaliação':locale.startsWith('es')?'Motivos de evaluación':'Review reasons'}:</strong><ul>{order.evaluation.functional_review.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul></div>:null}{order.evaluation.context_records?.length?<div>{locale.startsWith('pt')?'Fontes de contexto':locale.startsWith('es')?'Fuentes de contexto':'Context sources'}: {order.evaluation.context_records.map(r=>r.key+'@'+r.revision).join(', ')}</div>:null}<div>{locale.startsWith('pt')?'Tokens do especialista':locale.startsWith('es')?'Tokens del especialista':'Specialist tokens'}: {order.evaluation.specialist_tokens??(locale.startsWith('pt')?'Desconhecido':locale.startsWith('es')?'Desconocido':'Unknown')}</div>{order.evaluation.context_version&&<div>Context: {order.evaluation.context_version}</div>}{order.evaluation.delegation_verified===true&&<div>{locale.startsWith('pt')?'Delegação verificada':locale.startsWith('es')?'Delegación verificada':'Delegation verified'}</div>}{order.evaluation.quality_evidence&&<div>QA: {order.evaluation.functional_review?.controls??Math.min(3,new Set(Array.from((order.response||'').matchAll(/^\s*(?:#{1,6}\s*)?(?:\*\*)?CONTROL\s+([1-3])\b/gim),m=>m[1])).size)}/3 · {locale.startsWith('pt')?'Revisão independente necessária':locale.startsWith('es')?'Revisión independiente necesaria':'Independent review required'}</div>}<div>{locale.startsWith('pt')?'Tokens do líder':locale.startsWith('es')?'Tokens del líder':'Lead tokens'}: {order.evaluation.lead_tokens??'—'} · Cache: {order.evaluation.cache_read_tokens??'—'}</div><div>{locale.startsWith('pt')?'Custo total':locale.startsWith('es')?'Coste total':'Total cost'}: {order.evaluation.cost_usd==null?(locale.startsWith('pt')?'Desconhecido':locale.startsWith('es')?'Desconocido':'Unknown'):`USD ${order.evaluation.cost_usd}`} · {order.evaluation.accounting_status||'—'}</div></div>}{order.independent_review&&<section style={{background:'#182337',color:'#f8fafc',padding:12,border:'1px solid #64748b',borderRadius:8,marginTop:12}}><strong>{locale.startsWith('pt')?'Reavaliação independente':locale.startsWith('es')?'Reevaluación independiente':'Independent reassessment'}</strong><div>{locale.startsWith('pt')?'Veredito posterior':locale.startsWith('es')?'Veredicto posterior':'Subsequent verdict'}: <strong style={{color:order.independent_review.evaluation.functional_status==='INCORRECT'?'#fca5a5':'#f8fafc'}}>{order.independent_review.evaluation.functional_status}</strong></div><div>Judge {order.independent_review.evaluator_version.split(':')[0]} · {order.independent_review.reviewed_at}</div>{order.independent_review.evaluation.controls!=null&&<div>QA: {order.independent_review.evaluation.controls}/3</div>}{order.independent_review.evaluation.reasons?.map((reason,i)=><div key={i}>{reason}</div>)}<small>{locale.startsWith('pt')?'Resultado original preservado':locale.startsWith('es')?'Resultado original preservado':'Original result preserved'}</small></section>}{order.last_error?<small>{order.last_error}</small>:null}</article>)}</div>
+   <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:orders.map(order=><OrderCard key={order.id} order={order} chat={chat}/>)}</div>
    <label htmlFor="ugo-hive-message">{tr.message}</label><textarea id="ugo-hive-message" placeholder={ui.placeholder} disabled={!ordersReady||orderBusy} rows={3} maxLength={2000} value={message} onChange={e=>{setMessage(e.target.value);setRequestId('');setPlanRequestId('')}}/>
    <button type="button" disabled={!ordersReady||orderBusy||!message.trim()||live?.emergency.stop===true} onClick={()=>void submitOrder()}>{orderBusy?ui.wait:ui.send}</button>
    <button type="button" disabled={orderBusy} onClick={()=>void refreshOrders()}>{ui.refresh}</button>
-   <section style={{background:'#182337',color:'#f8fafc',padding:16,border:'1px solid #64748b',borderRadius:8,marginTop:12}}>
-    <h3>{locale.startsWith('pt')?'Planejamento departamental':locale.startsWith('es')?'Planificación departamental':'Department planning'}</h3>
-    <p>{locale.startsWith('pt')?'Somente planejamento. Nenhum agente será executado.':locale.startsWith('es')?'Solo planificación. No se ejecutará ningún agente.':'Planning only. No agents will execute.'}</p>
-    <button type="button" disabled={planBusy||!message.trim()||!ordersReady} onClick={()=>void submitPlan()}>{planBusy?ui.wait:locale.startsWith('pt')?'Gerar plano':locale.startsWith('es')?'Generar plan':'Generate plan'}</button>
-    <button type="button" disabled={planBusy} onClick={()=>void refreshPlans()}>{locale.startsWith('pt')?'Atualizar planos':locale.startsWith('es')?'Actualizar planes':'Refresh plans'}</button>
-    {planError&&<p role="alert">{planError}</p>}
-    {plans.map(p=><article key={p.request_id} style={{background:'#26354b',color:'#f8fafc',padding:12,marginTop:12,borderRadius:6}}><strong>{p.plan.status} · PLAN_ONLY</strong><p>{p.prompt}</p><small>{p.plan.version} · {p.created_at}</small><p>{locale.startsWith('pt')?'Execução não autorizada':locale.startsWith('es')?'Ejecución no autorizada':'Execution not authorized'}</p>{p.plan.tasks.map(t=><div key={t.task_key} style={{borderTop:'1px solid #64748b',padding:'8px 0'}}><strong>D{t.department_id} · {live?.departments.find(d=>d.id===t.department_id)?.name??t.task_key}</strong><div>{t.agent_key} · {t.catalog_state}</div><div>{locale.startsWith('pt')?'Dependências':locale.startsWith('es')?'Dependencias':'Dependencies'}: {t.depends_on.join(', ')||'—'}</div><small>{t.profile?t.profile.key+'@'+t.profile.revision:'—'} · {t.status}</small></div>)}</article>)}
+   <section className="ugo-hive-plan">
+    <h3>{copy.title}</h3>
+    <p>{copy.hint}</p>
+    <p className="ugo-hive-plan-unknown">{copy.costsUnknown}</p>
+    <div className="ugo-hive-plan-actions">
+     <button type="button" disabled={planBusy||!message.trim()||!ordersReady} onClick={()=>void submitPlan()}>{planBusy?copy.busy:copy.generate}</button>
+     <button type="button" disabled={planBusy} onClick={()=>void refreshPlans()}>{copy.refresh}</button>
+    </div>
+    {planError?<p role="alert">{copy.idempotencyConflict===planError?planError:planError}</p>:null}
+    {plans.length===0?<p className="ugo-hive-plan-empty">{copy.empty}</p>:null}
+    <div className="ugo-hive-plan-list">{plans.map(plan=><article key={plan.request_id} className="ugo-hive-plan-card">
+      <header>
+       <strong>{planStatusLabel(plan.plan.status,copy)}</strong>
+       <span className="ugo-hive-plan-mode">{copy.mode} {plan.plan.mode}</span>
+      </header>
+      <p className="ugo-hive-plan-prompt">{plan.prompt}</p>
+      <small>{copy.routerVersion} {plan.plan.version} · {plan.created_at}</small>
+      <p className="ugo-hive-plan-gate">{copy.executionNotAuthorized}</p>
+      <ol className="ugo-hive-plan-tasks">{plan.plan.tasks.map(task=><li key={task.task_key}>
+        <strong>D{task.department_id} · {live?.departments.find(department=>department.id===task.department_id)?.name??task.agent_key}</strong>
+        <div>{task.agent_key}</div>
+        <div><span>{copy.agentState}</span> {task.catalog_state}</div>
+        <div><span>{copy.dependencies}</span> {task.depends_on.join(', ')||'—'}</div>
+        <div><span>{copy.profile}</span> {task.profile?task.profile.key+'@'+task.profile.revision:'—'}</div>
+        <div><span>{copy.taskState}</span> {task.status}</div>
+       </li>)}</ol>
+     </article>)}</div>
    </section>
   </section>}
   {tab==='departments'&&<section className="ugo-hive-panel"><h2>{tr.departmentTitle}</h2>

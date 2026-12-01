@@ -1,1 +1,44 @@
-.ugo-hive{color:#edf3ff;max-width:1440px;margin:auto;padding:clamp(16px,3vw,34px);font-family:inherit}.ugo-hive-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}.ugo-hive-header h1{font-size:clamp(28px,4vw,42px);margin:5px 0}.ugo-hive-header p,.ugo-hive p{color:#b6c3d6;line-height:1.5}.ugo-hive-header small{letter-spacing:.16em;color:#9bb4df}.ugo-hive-state{border:1px solid #bd8858;border-radius:999px;padding:10px 14px;font-size:12px;color:#ffd3a2;background:#392d29}.ugo-hive-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}.ugo-hive-tabs button,.ugo-hive-chat button{cursor:pointer;border:1px solid #384765;background:#17253d;color:#eff5ff;border-radius:12px;padding:11px 17px}.ugo-hive-tabs button[aria-current=page]{border-color:#76a6ff;background:#274879}.ugo-hive-stack{display:grid;gap:18px}.ugo-hive-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px}.ugo-hive-cards article,.ugo-hive-panel{background:#101d31;border:1px solid #34435a;border-radius:18px;padding:20px;min-width:0}.ugo-hive-cards small,.ugo-hive-cards strong{display:block}.ugo-hive-cards strong{font-size:17px;margin:15px 0;color:#f3d09e}.ugo-hive-panel h2{font-size:21px;margin:0 0 12px}.ugo-hive-panel a{color:#9fc2ff}.ugo-hive-chat{display:grid;gap:14px}.ugo-hive-chat-title{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.ugo-hive-chat-title span{color:#ffcc9a}.ugo-hive-chat-empty{border:1px dashed #587094;border-radius:14px;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.ugo-hive-chat label{font-weight:600}.ugo-hive-chat textarea{width:100%;box-sizing:border-box;border:1px solid #50617a;border-radius:10px;padding:12px;background:#1a2940;color:#fff}.ugo-hive-chat button:disabled{opacity:.52;cursor:not-allowed}.ugo-hive-agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ugo-hive-agents article{display:flex;flex-direction:column;gap:8px;background:#1b2a41;border-radius:12px;padding:15px}.ugo-hive-agents span{color:#f5c996;font-size:11px}.ugo-hive-agents small{color:#afc0d4}@media(max-width:600px){.ugo-hive{padding:12px}.ugo-hive-cards{grid-template-columns:1fr}.ugo-hive-header{display:block}.ugo-hive-state{display:inline-block;margin-top:12px}}
+.ugo-hive{color:#edf3ff;max-width:1440px;margin:auto;padding:clamp(16px,3vw,34px);font-family:inherit}.ugo-hive-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}.ugo-hive-header h1{font-size:clamp(28px,4vw,42px);margin:5px 0}.ugo-hive-header p,.ugo-hive p{color:#b6c3d6;line-height:1.5}.ugo-hive-header small{letter-spacing:.16em;color:#9bb4df}.ugo-hive-state{border:1px solid #bd8858;border-radius:999px;padding:10px 14px;font-size:12px;color:#ffd3a2;background:#392d29}.ugo-hive-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}.ugo-hive-tabs button,.ugo-hive-chat button{cursor:pointer;border:1px solid #384765;background:#17253d;color:#eff5ff;border-radius:12px;padding:11px 17px}.ugo-hive-tabs button[aria-current=page]{border-color:#76a6ff;background:#274879}.ugo-hive-stack{display:grid;gap:18px}.ugo-hive-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px}.ugo-hive-cards article,.ugo-hive-panel{background:#101d31;border:1px solid #34435a;border-radius:18px;padding:20px;min-width:0}.ugo-hive-cards small,.ugo-hive-cards strong{display:block}.ugo-hive-cards strong{font-size:17px;margin:15px 0;color:#f3d09e}.ugo-hive-panel h2{font-size:21px;margin:0 0 12px}.ugo-hive-panel a{color:#9fc2ff}.ugo-hive-chat{display:grid;gap:14px}.ugo-hive-chat-title{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.ugo-hive-chat-title span{color:#ffcc9a}.ugo-hive-chat-empty{border:1px dashed #587094;border-radius:14px;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.ugo-hive-chat label{font-weight:600}.ugo-hive-chat textarea{width:100%;box-sizing:border-box;border:1px solid #50617a;border-radius:10px;padding:12px;background:#1a2940;color:#fff}.ugo-hive-chat button:disabled{opacity:.52;cursor:not-allowed}.ugo-hive-agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.ugo-hive-agents article{display:flex;flex-direction:column;gap:8px;background:#1b2a41;border-radius:12px;padding:15px}.ugo-hive-agents span{color:#f5c996;font-size:11px}.ugo-hive-agents small{color:#afc0d4}@media(max-width:600px){.ugo-hive{padding:12px}.ugo-hive-cards{grid-template-columns:1fr}.ugo-hive-header{display:block}.ugo-hive-state{display:inline-block;margin-top:12px}}/* Etapa 8 · órdenes, evaluaciones y planificación.
+   Reglas: contraste AA sobre los fondos oscuros del panel, jerarquía por bloques (orden ≠
+   respuesta ≠ evaluación ≠ reevaluación) y severidad indicada por texto + borde, nunca sólo
+   por color: quien no distingue el color sigue leyendo el estado. */
+.ugo-hive-order{display:grid;gap:10px;background:#16243a;border:1px solid #3c4f6b;border-left:4px solid #64748b;border-radius:12px;padding:16px;text-align:left;width:100%}
+.ugo-hive-order[data-state=SUCCEEDED]{border-left-color:#4ade80}
+.ugo-hive-order[data-state=FAILED]{border-left-color:#f87171}
+.ugo-hive-order[data-state=QUEUED],.ugo-hive-order[data-state=LEASED]{border-left-color:#fbbf24}
+.ugo-hive-order-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ugo-hive-order-state{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#dbe7ff;border:1px solid #64748b;border-radius:999px;padding:3px 10px}
+.ugo-hive-order-head time{color:#a9bdd8;font-size:12px}
+.ugo-hive-order-prompt{margin:0;white-space:pre-wrap;color:#e7eefb;font-weight:600;line-height:1.55}
+.ugo-hive-order-response{margin:0;white-space:pre-wrap;color:#dbe6f6;line-height:1.65;background:#101d2f;border-radius:10px;padding:12px}
+.ugo-hive-order-pending{margin:0;color:#c7d6ea;font-style:italic}
+.ugo-hive-order-error{color:#fecaca;background:#3b1519;border:1px solid #7f1d1d;border-radius:8px;padding:6px 10px}
+.ugo-hive-evaluation{display:grid;gap:6px;border-top:1px solid #3c4f6b;padding-top:10px;font-size:13px;line-height:1.6;color:#d7e3f4}
+.ugo-hive-evaluation span{color:#9fb4d0}
+.ugo-hive-evaluation ul{margin:6px 0 0;padding-left:20px}
+.ugo-hive-evaluation-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#f2f6ff}
+.ugo-hive-badge{display:inline-block;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700;letter-spacing:.04em;border:1px solid}
+.ugo-hive-badge-ok{background:#0f3d24;border-color:#4ade80;color:#dcfce7}
+.ugo-hive-badge-bad{background:#4a1216;border-color:#f87171;color:#fee2e2}
+.ugo-hive-badge-warn{background:#3d2f0c;border-color:#fbbf24;color:#fef3c7}
+.ugo-hive-badge-neutral{background:#233247;border-color:#94a3b8;color:#e2e8f0}
+.ugo-hive-reassessment{display:grid;gap:6px;background:#1b2740;border:1px solid #64748b;border-radius:10px;padding:12px;font-size:13px;line-height:1.6;color:#e6eefb;text-align:left}
+.ugo-hive-reassessment ul{margin:6px 0 0;padding-left:20px}
+.ugo-hive-reassessment small{color:#a9bdd8}
+.ugo-hive-plan{display:grid;gap:12px;background:#101d2f;border:1px solid #3c4f6b;border-radius:14px;padding:16px;text-align:left}
+.ugo-hive-plan h3{margin:0;font-size:18px;color:#f2f6ff}
+.ugo-hive-plan-unknown{color:#fcd34d;font-size:13px;margin:0}
+.ugo-hive-plan-actions{display:flex;gap:10px;flex-wrap:wrap}
+.ugo-hive-plan-empty{color:#b9c9dd;font-style:italic}
+.ugo-hive-plan-list{display:grid;gap:14px}
+.ugo-hive-plan-card{display:grid;gap:8px;background:#182740;border:1px solid #475a78;border-radius:12px;padding:14px}
+.ugo-hive-plan-card header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center} 
+.ugo-hive-plan-card header strong{color:#f8fafc}
+.ugo-hive-plan-mode{border:1px solid #64748b;border-radius:999px;padding:2px 9px;font-size:11px;color:#dbe7ff}
+.ugo-hive-plan-prompt{margin:0;color:#e7eefb}
+.ugo-hive-plan-gate{margin:0;color:#fcd34d;font-size:13px;font-weight:600}
+.ugo-hive-plan-tasks{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ugo-hive-plan-tasks li{background:#12203a;border-radius:10px;padding:12px;display:grid;gap:4px;font-size:13px;color:#d7e3f4}
+.ugo-hive-plan-tasks li strong{color:#fff}
+.ugo-hive-plan-tasks li span{color:#9fb4d0;margin-right:6px}
+@media(max-width:600px){.ugo-hive-plan{padding:12px}.ugo-hive-order{padding:12px}}
