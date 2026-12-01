@@ -33,6 +33,13 @@ export type ChatCopy = {
   noResponseYet: string
   executionEvidence: string
   costKnown: string
+  transportCompleted: string
+  showHistory: string
+  hideHistory: string
+  jobFailed: string
+  jobCancelled: string
+  jobRunning: string
+  specialistIdentityPending: string
 }
 
 const pt: ChatCopy = {
@@ -64,6 +71,13 @@ const pt: ChatCopy = {
   noResponseYet: 'Ainda sem resposta do agente.',
   executionEvidence: 'Evidência de execução',
   costKnown: 'Custo conhecido',
+  transportCompleted: "Concluído",
+  showHistory: "Mostrar histórico",
+  hideHistory: "Ocultar histórico",
+  jobFailed: "Falhou",
+  jobCancelled: "Cancelada",
+  jobRunning: "Em execução",
+  specialistIdentityPending: "Identidade do especialista: revisão necessária",
 }
 
 const es: ChatCopy = {
@@ -95,6 +109,13 @@ const es: ChatCopy = {
   noResponseYet: 'Todavía sin respuesta del agente.',
   executionEvidence: 'Evidencia de ejecución',
   costKnown: 'Coste conocido',
+  transportCompleted: "Completado",
+  showHistory: "Mostrar historial",
+  hideHistory: "Ocultar historial",
+  jobFailed: "Fallida",
+  jobCancelled: "Cancelada",
+  jobRunning: "En ejecución",
+  specialistIdentityPending: "Identidad del especialista: revisión necesaria",
 }
 
 const en: ChatCopy = {
@@ -126,6 +147,13 @@ const en: ChatCopy = {
   noResponseYet: 'No agent response yet.',
   executionEvidence: 'Execution evidence',
   costKnown: 'Known cost',
+  transportCompleted: "Completed",
+  showHistory: "Show history",
+  hideHistory: "Hide history",
+  jobFailed: "Failed",
+  jobCancelled: "Cancelled",
+  jobRunning: "Running",
+  specialistIdentityPending: "Specialist identity: review required",
 }
 
 export const CHAT_COPY: { 'pt-BR': ChatCopy; es: ChatCopy; en: ChatCopy } = { 'pt-BR': pt, es, en }
