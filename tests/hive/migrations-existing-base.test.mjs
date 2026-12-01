@@ -121,14 +121,21 @@ test('aplicar el paquete sobre una base con historia no reescribe nada', { skip,
     assert.equal(server.psql(`select count(*) from information_schema.tables
       where table_schema = 'hive' and table_name = 'plan_authorization'`), '1')
     // Sin plan ni tarea, la función no inventa contexto.
-    assert.equal(server.psql(`select coalesce(hive.worker_plan_context('${REQUEST}'::uuid, 'NO_EXISTE')::text, 'NULL')`), 'NULL')
+    // Sin un trabajo reservado no hay contexto que sirva la firma ligada al lease.
+    assert.equal(server.psql(`select coalesce(hive.worker_plan_context('${REQUEST}'::uuid, 'worker-x', 1)::text, 'NULL')`), 'NULL')
+    // La firma vieja de dos argumentos ya no existe: pedir el contexto de un plan ajeno por
+    // request + tarea dejó de ser posible.
+    assert.equal(server.psql(`select to_regprocedure('hive.worker_plan_context(uuid,text)') is null`), 't')
 
     // 5 · Permisos: el rol de ejecución no gana escritura ni lectura directa de tablas nuevas.
     assert.equal(server.psql(`select has_table_privilege('hive_worker', 'hive.department_plans', 'SELECT')`), 'f')
     assert.equal(server.psql(`select has_table_privilege('hive_worker', 'hive.job_quality_review', 'SELECT')`), 'f')
     assert.equal(server.psql(`select has_table_privilege('hive_worker', 'hive.plan_authorization', 'SELECT')`), 'f')
-    assert.equal(server.psql(`select has_function_privilege('hive_worker', 'hive.worker_plan_context(uuid,text)', 'EXECUTE')`), 't')
-    assert.equal(server.psql(`select has_function_privilege('public', 'hive.worker_plan_context(uuid,text)', 'EXECUTE')`), 'f')
+    assert.equal(server.psql(`select has_function_privilege('hive_worker', 'hive.worker_plan_context(uuid,text,bigint)', 'EXECUTE')`), 't')
+    assert.equal(server.psql(`select has_function_privilege('public', 'hive.worker_plan_context(uuid,text,bigint)', 'EXECUTE')`), 'f')
+    // El despacho sigue RETENIDO: la consola de escritura no puede encolar tareas de plan.
+    assert.equal(server.psql(`select coalesce(has_function_privilege('hive_console_submit',
+      'hive.console_dispatch_plan_task(uuid,uuid,text)', 'EXECUTE'), false)`), 'f')
     assert.equal(server.psql(`select has_table_privilege('hive_worker', 'hive.jobs', 'UPDATE')`), 'f')
 
     // 6 · Una segunda aplicación tampoco altera la historia (idempotencia sobre base viva).

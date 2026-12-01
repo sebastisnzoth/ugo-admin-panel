@@ -65,17 +65,22 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
    * resultados de sus dependencias. Todo lo que no se pueda leer se devuelve vacío y el
    * puente de delegación decidirá negarse: nunca se rellena con suposiciones.
    */
-  function loadPlanContext(job) {
+  function loadPlanContext(job, leaseToken) {
     const parsed = parsePlanJobKey(job.idempotency_key)
     if (!parsed) return { plan: null, profiles: [], dependencyResults: [], task: null, taskDepartmentId: null, profile: null }
     // Una sola lectura, por función y no por tabla: el rol de ejecución no tiene (ni debe
     // tener) SELECT sobre department_plans ni sobre la revisión de calidad. La función
     // devuelve exactamente lo que hace falta y null si el plan o la tarea no existen — y
     // entonces el puente de delegación se niega a ejecutar en vez de improvisar contexto.
+    //
+    // El contrato vigente es `hive.worker_plan_context(uuid, text, bigint)`: exige el ID REAL
+    // del trabajo, el worker que tiene el lease y su fencing token. La versión anterior de dos
+    // argumentos (request + tarea) quedó revocada —cualquiera podía pedir el contexto de un
+    // plan ajeno—. Por eso acá no se pasa el request del prompt: se pasa el trabajo reservado.
     let row = null
     try {
-      row = client.json(`select hive.worker_plan_context(:'request'::uuid, :'task')::text`,
-        { request: parsed.request_id, task: parsed.task_key })
+      row = client.json(`select hive.worker_plan_context(:'job'::uuid, :'worker', :'token'::bigint)::text`,
+        { job: job.id, worker: config.workerId, token: String(leaseToken) })
     } catch (error) {
       logger('warn', 'PLAN_CONTEXT_UNAVAILABLE', { job: job.id, code: String(error?.message ?? error).slice(0, 160) })
       return { plan: null, profiles: [], dependencyResults: [], task: null, taskDepartmentId: null, profile: null }
@@ -90,7 +95,15 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
         agent_key: row.agent_key,
         depends_on: row.depends_on ?? [],
       }] } },
-      profiles: profile ? [{ department_id: row.department_id, kind: 'PROFILE', knowledge_key: profile.key, revision: profile.revision }] : [],
+      // El cuerpo del perfil viaja tal cual lo devolvió la función, ya fijado a la revisión
+      // exacta que quedó congelada en el plan. Sin cuerpo, el puente se niega.
+      profiles: profile ? [{
+        department_id: row.department_id,
+        kind: 'PROFILE',
+        knowledge_key: profile.key,
+        revision: profile.revision,
+        body: profile.body ?? null,
+      }] : [],
       dependencyResults: row.dependencies ?? [],
       task: { task_key: row.task_key, department_id: row.department_id, agent_key: row.agent_key, depends_on: row.depends_on ?? [], profile },
       taskDepartmentId: row.department_id,
@@ -146,7 +159,7 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
     // Si el trabajo nace de un plan, el prompt NO es la orden cruda: se compone con el
     // perfil del departamento y los resultados de sus dependencias. Si falta el perfil o la
     // tarea no coincide, se falla el trabajo sin gastar inferencia.
-    const planContext = loadPlanContext(job)
+    const planContext = loadPlanContext(job, token)
     const planned = planExecution({
       job: { ...job, department_id: job.department_id ?? planContext.taskDepartmentId },
       plan: planContext.plan,

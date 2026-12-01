@@ -163,7 +163,7 @@ export function HiveConsole(){
    await refreshPlans()
   }catch(e){
    const code=e instanceof Error?e.message:'UNAVAILABLE'
-   setActionError(code==='PLAN_EXECUTION_DISABLED'?copy.executionDisabled:code==='AUTHORIZATION_REQUIRED'?copy.authorizationRequired:code)
+   setActionError(code==='PLAN_EXECUTION_DISABLED'?copy.executionDisabled:code==='AUTHORIZATION_REQUIRED'?copy.authorizationRequired:code==='PLAN_DISPATCH_HELD'?copy.dispatchHeld:code)
   }finally{setActionBusy('')}
  }
  const refreshOrders=async()=>{try{const data=await requestOrders('GET');if(data.environment!=='TEST'||!Array.isArray(data.orders))throw new Error('INVALID');setOrders(data.orders);setOrdersReady(true);setOrderError('')}catch(e){setOrdersReady(false);setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}}

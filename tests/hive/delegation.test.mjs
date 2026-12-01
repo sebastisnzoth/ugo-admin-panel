@@ -24,11 +24,12 @@ const plan = (overrides = {}) => ({
   ...overrides,
 })
 
+const body = department => `Perfil del departamento ${department}: alcance, límites y criterios.`
 const profiles = [
-  { department_id: 7, kind: 'PROFILE', knowledge_key: 'department-finance', revision: 1 },
-  { department_id: 8, kind: 'PROFILE', knowledge_key: 'department-technology', revision: 2 },
-  { department_id: 9, kind: 'PROFILE', knowledge_key: 'department-qa', revision: 1 },
-  { department_id: 14, kind: 'PROFILE', knowledge_key: 'department-audit', revision: 1 },
+  { department_id: 7, kind: 'PROFILE', knowledge_key: 'department-finance', revision: 1, body: body(7) },
+  { department_id: 8, kind: 'PROFILE', knowledge_key: 'department-technology', revision: 2, body: body(8) },
+  { department_id: 9, kind: 'PROFILE', knowledge_key: 'department-qa', revision: 1, body: body(9) },
+  { department_id: 14, kind: 'PROFILE', knowledge_key: 'department-audit', revision: 1, body: body(14) },
 ]
 
 const job = (taskKey, extra = {}) => ({
@@ -103,6 +104,9 @@ test('un plan ausente, otra orden o una tarea inexistente se rechazan', () => {
   assert.equal(planExecution({ job: job('D7'), plan: null }).code, 'PLAN_NOT_FOUND')
   assert.equal(planExecution({ job: job('D7'), plan: plan({ request_id: '99999999-2222-3333-4444-555555555555' }) }).code, 'PLAN_REQUEST_MISMATCH')
   assert.equal(planExecution({ job: job('D99'), plan: plan(), profiles }).code, 'PLAN_TASK_MISSING')
+  // Perfil declarado pero sin contenido: no hay memoria corporativa que delegar.
+  const noBody = profiles.map(entry => entry.department_id === 7 ? { ...entry, body: '' } : entry)
+  assert.equal(planExecution({ job: job('D7'), plan: plan(), profiles: noBody }).code, 'PROFILE_BODY_MISSING')
 })
 
 test('si el trabajo no coincide con la tarea, se para en vez de ejecutar con otro agente', () => {

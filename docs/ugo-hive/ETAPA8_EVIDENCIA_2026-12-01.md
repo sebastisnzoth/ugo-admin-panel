@@ -64,7 +64,7 @@ rechaza con `OPERATIVE_LIMIT_REACHED`.
 
 ## 5  Migraciones · probado contra PostgreSQL real
 
-`apply.sh` aplica ahora **las 14 migraciones** (`00`…`11c`) en una transacción, y contrasta la
+`apply.sh` aplica ahora **las 16 migraciones** (`00`…`11d`) en una transacción, y contrasta la
 lista contra el directorio antes de conectar. Antes aplicaba sólo hasta `08`: una instalación
 nueva quedaba sin memoria departamental, sin revisión de calidad y sin planes.
 Verificado: `tests/hive/apply-script.test.mjs` (aplicación desde cero, objetos presentes,
@@ -108,8 +108,9 @@ El servicio de Render está vinculado a una rama distinta de la de trabajo, así
 
 ```json
 {"ok":true,"service":"ugo-hive-console-api","environment":"TEST",
- "code_version":"stage8-console-v3",
- "capabilities":["snapshot","orders","plans","plan_authorization","plan_dispatch"]}
+ "code_version":"stage8-console-v4",
+ "capabilities":["snapshot","orders","plans","plan_authorization"],
+ "deployment_holds":["plan_dispatch"]}
 ```
 
 Con eso la reconciliación es un solo `curl`, sin inferencias: si `code_version` no es el
@@ -163,3 +164,68 @@ cd ~/ugo-hive-test && bash hive/runtime/update-runtime-catalina.sh --apply      
 Salida esperada del `--apply`: `sintaxis: OK` (10 archivos), `intacto: team-adapter.mjs (<hash>)`,
 `self-check: OK`, y `RESULTADO: runtime actualizado y validado`. Si algo falla:
 `RESULTADO: actualización REVERTIDA` y el runtime queda exactamente como estaba.
+
+## 10  Contexto de delegación ligado al trabajo real (11c + 11d)
+
+El contrato vigente es `hive.worker_plan_context(uuid, text, bigint)`: **ID real del trabajo,
+worker dueño del lease y fencing token**. La firma anterior de dos argumentos
+(`request`, `tarea`) fue revocada porque permitía pedir el contexto de un plan ajeno con sólo
+conocer dos identificadores.
+
+Dos defectos reales se encontraron y se corrigieron en este turno:
+
+1. **El worker seguía llamando la firma vieja.** `hive/worker/worker.mjs` invocaba
+   `worker_plan_context(:'request', :'task')`, que ya no existe: la llamada fallaba, el puente
+   se negaba y ningún trabajo de plan podía delegar. Ahora pasa el trabajo reservado, el worker
+   y el token que devolvió `reserve_job`.
+2. **El predicado del estado del plan era sensible a NULL.** 11c comparaba
+   `p.plan->>'status' <> 'BLOCKED'`; los planes que guarda `console_save_plan` no llevan la
+   clave `status` salvo que estén bloqueados, así que la comparación daba NULL y la función
+   devolvía NULL para **todo** plan normal. 11c ya está aplicada en Neon TEST, así que el
+   arreglo va en una migración nueva (`11d`), con la misma firma y los mismos permisos: el
+   histórico de migraciones no se reescribe.
+
+El contexto devuelve el **contenido** del perfil (cuerpo, clave, revisión y verificación), no
+sólo la clave. El prompt de delegación lo incluye entre marcas explícitas, y
+`delegation_verified` exige que ese cuerpo exista: coincidir en identificadores ya no alcanza.
+
+Matriz de seguridad probada contra PostgreSQL real (`tests/hive/delegation-lease-db.test.mjs`,
+6 casos, 264/264 en la suite Hive):
+
+| Caso | Resultado |
+|---|---|
+| Trabajo reservado por este worker, token vigente | contexto con perfil y contenido |
+| Otro worker | `NULL` |
+| Fencing token que no es el vigente | `NULL` |
+| Lease vencido | `NULL` |
+| Trabajo inexistente | `NULL` |
+| Autorización revocada | `NULL` (y el despacho se niega) |
+| `plan_execution_authorized = false` | `NULL` |
+| `emergency_stop = true` | `NULL` (y el despacho responde `STOPPED`) |
+| Perfil distinto al congelado en el plan | `NULL` |
+| Dependencias sin `SUCCEEDED` | `NULL` (y el despacho responde `DEPENDENCY_PENDING`) |
+| Firma vieja de dos argumentos | ya no existe |
+| `hive_worker` sobre `department_plans` / `plan_authorization` | sin `SELECT` |
+| `console_dispatch_plan_task` para roles de consola | **retenido** (`EXECUTE` revocado) |
+
+## 11  Runtime local: integrar sin romper
+
+La primera versión del script reemplazaba `worker.mjs`, `config.mjs`, `providers.mjs`,
+`judge.mjs`, `sentinel.mjs` y `db.mjs` por las del repositorio. Eso dejó el runtime sin
+`harness-team` y sin la evaluación funcional del Judge, y hubo que restaurar seis archivos desde
+`~/.ugo-hive/backups/20261201-161454`.
+
+Ahora el script (`hive/runtime/update-runtime-catalina.sh`) hace lo contrario:
+
+- **sólo añade** los módulos nuevos de la etapa 8 (`delegation.mjs`, `plan-dispatch.mjs`,
+  `department-plan.mjs`, `department-router.mjs`, `activation-plan.mjs`, `qa-acceptance.mjs`);
+- **nunca copia** los seis archivos preservados ni las adaptaciones
+  (`team-adapter.mjs`, `harness-provider.mjs`, `run-harness.sh`, `freellmapi.env`);
+- verifica por **SHA-256** antes y después que ninguno de esos archivos cambió;
+- se **niega a parchear `worker.mjs` a ciegas**: si no detecta el puente de delegación, pide una
+  única recogida (`--collect`) que no incluye credenciales, en vez de adivinar;
+- respalda, valida sintaxis de todos los `.mjs`, ejecuta el self-check real y las pruebas
+  deterministas, y **restaura ante cualquier fallo**, también cuando el error es explícito.
+
+Probado ejecutándolo contra un `HOME` aislado con el layout real: 7 casos, incluido «sin el
+puente se niega» (código 3, sin dejar módulos a medias) y «self-check falla ⇒ restaura».

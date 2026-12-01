@@ -29,7 +29,7 @@ const runApply = (dsn, scriptPath, bin, extraEnv = {}) => spawnSync('bash', [scr
   maxBuffer: 64 * 1024 * 1024,
 })
 
-test('apply.sh aplica el paquete completo 00…11b sobre PostgreSQL real', { skip, timeout: 240000 }, async () => {
+test('apply.sh aplica el paquete completo 00…11d sobre PostgreSQL real', { skip, timeout: 240000 }, async () => {
   const server = await startPostgres()
   try {
     const dsn = `host=127.0.0.1 port=${server.port} user=postgres dbname=hive`
@@ -39,7 +39,8 @@ test('apply.sh aplica el paquete completo 00…11b sobre PostgreSQL real', { ski
     // Las cinco migraciones que antes quedaban fuera deben haberse aplicado, y decirlo.
     for (const name of ['09_stage7_knowledge.sql', '09b_stage8_console_roles.sql',
       '10_stage7_quality_review.sql', '11_stage8_department_plans.sql',
-      '11b_stage8_plan_authorization.sql']) {
+      '11b_stage8_plan_authorization.sql', '11c_stage8_worker_delegation_context.sql',
+      '11d_stage8_plan_status_predicate_fix.sql']) {
       assert.match(first.stdout, new RegExp(name.replace(/[.]/g, '\\.')), `${name} no figura en el orden aplicado`)
     }
 

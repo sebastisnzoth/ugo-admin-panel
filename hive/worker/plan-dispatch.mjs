@@ -19,7 +19,12 @@
 // marcar trabajos como hechos, ni activar agentes. Eso sigue siendo del worker, Sentinel y
 // Judge, con las mismas guardas de siempre.
 
-export const DISPATCH_VERSION = 'stage8-dispatch-v1'
+// v2: el contexto incluye el CONTENIDO del perfil departamental, no sólo su clave y revisión.
+export const DISPATCH_VERSION = 'stage8-dispatch-v2'
+
+// Tope del cuerpo del perfil que viaja al especialista. Recortar es preferible a truncar en
+// silencio más abajo: el corte se ve en la evidencia (`profile_body_chars`).
+const PROFILE_BODY_LIMIT = 2000
 
 const sameKey = (a, b) => String(a ?? '') === String(b ?? '')
 
@@ -114,6 +119,11 @@ export function buildDelegationContext({ plan, task, profiles = [], dependencyRe
   const profile = profiles.find(entry =>
     Number(entry.department_id) === Number(task?.department_id) && entry.kind === 'PROFILE')
   if (!profile) return { ok: false, code: 'PROFILE_MISSING', context: null }
+  // El perfil tiene que traer su contenido. Delegar con una clave y una revisión sin cuerpo es
+  // delegar sin memoria corporativa: el especialista improvisaría, que es justo lo que este
+  // puente existe para impedir.
+  const body = typeof profile.body === 'string' ? profile.body.trim() : ''
+  if (!body) return { ok: false, code: 'PROFILE_BODY_MISSING', context: null }
   const dependencies = (task?.depends_on || []).map(key => {
     const found = dependencyResults.find(result => result.task_key === key)
     if (!found) return { task_key: key, status: 'MISSING_RESULT' }
@@ -131,7 +141,15 @@ export function buildDelegationContext({ plan, task, profiles = [], dependencyRe
       version: DISPATCH_VERSION,
       order: String(plan?.prompt ?? '').slice(0, 2000),
       department: { id: Number(task.department_id), agent_key: task.agent_key },
-      profile: { key: profile.knowledge_key, revision: Number(profile.revision) },
+      // Clave, revisión y contenido: lo que el especialista necesita y lo que después se
+      // compara contra el perfil revisionado que guardó el plan.
+      profile: {
+        key: profile.knowledge_key,
+        revision: Number(profile.revision),
+        body: body.slice(0, PROFILE_BODY_LIMIT),
+        body_chars: body.length,
+        truncated: body.length > PROFILE_BODY_LIMIT,
+      },
       task_key: task.task_key,
       dependencies,
       instruction: 'Analiza y entrega el resultado del departamento. No ejecutes pagos, despliegues ni cambios de datos.',
@@ -146,6 +164,9 @@ export function delegationPrompt(context) {
     `Orden: ${context.order}`,
     `Departamento D${context.department.id} · agente ${context.department.agent_key}`,
     `Perfil de conocimiento: ${context.profile.key}@${context.profile.revision}`,
+    '--- Perfil del departamento (extracto autorizado) ---',
+    context.profile.body,
+    '--- Fin del perfil ---',
     context.instruction,
   ]
   for (const dependency of context.dependencies) {
@@ -174,6 +195,11 @@ export function verifyDelegation({ task, job, result, profile }) {
   if (profile && result?.context?.profile) {
     if (result.context.profile.key !== profile.knowledge_key) problems.push('PROFILE_MISMATCH')
     if (Number(result.context.profile.revision) !== Number(profile.revision)) problems.push('PROFILE_REVISION_MISMATCH')
+  }
+  // Un perfil sin cuerpo no acredita delegación con contexto, aunque los identificadores
+  // coincidan: sería marcar `delegation_verified` por parecido de claves.
+  if (result?.context?.profile && !String(result.context.profile.body ?? '').trim()) {
+    problems.push('PROFILE_BODY_MISSING')
   }
   return { verified: problems.length === 0, problems, evidence: {
     task_key: task?.task_key ?? null,

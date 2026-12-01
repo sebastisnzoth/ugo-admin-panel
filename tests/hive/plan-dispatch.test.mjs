@@ -16,6 +16,8 @@ const catalogOf = (overrides = {}) => Object.entries(KEYS).map(([id, agent_key])
 }))
 const profiles = Object.entries(KEYS).map(([id]) => ({
   knowledge_key: `department-${id}`, revision: 2, department_id: Number(id), kind: 'PROFILE',
+  // El contexto exige el CONTENIDO del perfil: clave y revisión solas no acreditan memoria.
+  body: `Perfil del departamento ${id}: alcance, límites y criterios de aceptación.`,
 }))
 const planOf = (catalog = catalogOf()) => ({
   ...buildPlan(PIX, Object.entries(KEYS).map(([id, agent_key]) => ({
@@ -173,11 +175,16 @@ test('el contexto de delegación se compone del perfil, la orden y las dependenc
   })
   assert.equal(context.ok, true)
   assert.equal(context.context.version, DISPATCH_VERSION)
-  assert.deepEqual(context.context.profile, { key: 'department-9', revision: 2 })
+  assert.equal(context.context.profile.key, 'department-9')
+  assert.equal(context.context.profile.revision, 2)
+  assert.match(context.context.profile.body, /Perfil del departamento 9/)
+  assert.equal(context.context.profile.body_chars > 0, true)
   assert.equal(context.context.dependencies.length, 2)
   assert.equal(context.context.dependencies[0].task_key, 'D7')
   const prompt = delegationPrompt(context.context)
   assert.match(prompt, /Perfil de conocimiento: department-9@2/)
+  assert.match(prompt, /--- Perfil del departamento \(extracto autorizado\) ---/)
+  assert.match(prompt, /Perfil del departamento 9: alcance, límites y criterios de aceptación\./)
   assert.match(prompt, /integración Pix/)
   assert.match(prompt, /Controles técnicos propuestos/)
   assert.match(prompt, /No ejecutes pagos/)
@@ -205,7 +212,7 @@ test('verifyDelegation exige trabajo, agente y departamento coincidentes', () =>
   const task = plan.tasks.find(row => row.task_key === 'D7')
   const profile = profiles.find(p => p.department_id === 7)
   const job = { id: 'job-7', department_id: 7, agent_key: 'finance-agent' }
-  const result = { text: 'ok', context: { profile: { key: 'department-7', revision: 2 } } }
+  const result = { text: 'ok', context: { profile: { key: 'department-7', revision: 2, body: 'Perfil del departamento 7' } } }
 
   assert.equal(verifyDelegation({ task, job, result, profile }).verified, true)
 

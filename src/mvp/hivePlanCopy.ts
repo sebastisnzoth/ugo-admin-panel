@@ -50,6 +50,7 @@ export type PlanCopy = {
   authorizeDone: string
   revokeDone: string
   dispatchDone: string
+  dispatchHeld: string
   gateOff: string
   notExecutedYet: string
   activationTitle: string
@@ -109,6 +110,7 @@ const pt: PlanCopy = {
   authorizeDone: 'Autorização registrada',
   revokeDone: 'Autorização revogada',
   dispatchDone: 'Tarefa encolada',
+  dispatchHeld: 'Despacho retido: a tarefa não é encolada até concluir a verificação do runtime real.',
   gateOff: 'A execução continua desligada neste ambiente até uma decisão humana explícita.',
   notExecutedYet: 'Nenhuma tarefa foi executada por este plano.',
   activationTitle: 'Estado real de ativação',
@@ -168,6 +170,7 @@ const es: PlanCopy = {
   authorizeDone: 'Autorización registrada',
   revokeDone: 'Autorización revocada',
   dispatchDone: 'Tarea encolada',
+  dispatchHeld: 'Despacho retenido: la tarea no se encola hasta completar la verificación del runtime real.',
   gateOff: 'La ejecución sigue apagada en este entorno hasta una decisión humana explícita.',
   notExecutedYet: 'Ninguna tarea fue ejecutada por este plan.',
   activationTitle: 'Estado real de activación',
@@ -227,6 +230,7 @@ const en: PlanCopy = {
   authorizeDone: 'Authorization recorded',
   revokeDone: 'Authorization revoked',
   dispatchDone: 'Task enqueued',
+  dispatchHeld: 'Dispatch on hold: the task is not queued until the real runtime verification is complete.',
   gateOff: 'Execution stays off in this environment until an explicit human decision.',
   notExecutedYet: 'No task has been executed from this plan.',
   activationTitle: 'Real activation state',

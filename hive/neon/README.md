@@ -91,11 +91,13 @@ Reglas del trigger que no se pueden saltar:
 | `09b_stage8_console_roles.sql` | Rol de consola (`hive_console_writer`) con `USAGE` sobre el esquema y permisos sólo de función. |
 | `10_stage7_quality_review.sql` | Revisión de calidad de Judge y reevaluación independiente (`hive.job_quality_review`). |
 | `11_stage8_department_plans.sql` | Planes persistentes (`hive.department_plans`) y sus funciones de consola. |
-| `11b_stage8_plan_authorization.sql` | Autorización de ejecución de planes, despacho por tarea y `emergency_stop` declarado como fila. |
+| `11b_stage8_plan_authorization.sql` | Autorización de ejecución de planes, despacho por tarea y `emergency_stop` declarado como fila. El `EXECUTE` del despacho queda **retenido** (sin concesión a los roles de consola). |
+| `11c_stage8_worker_delegation_context.sql` | `hive.worker_plan_context(uuid,text,bigint)`: contexto ligado al trabajo reservado, al dueño del lease y a su fencing token. Revoca la firma vieja de dos argumentos. |
+| `11d_stage8_plan_status_predicate_fix.sql` | Corrige el predicado del estado del plan (`coalesce(status,'')`). Sin esto, un plan normal (sin clave `status`) hacía que el contexto devolviera `NULL` y el worker se negara siempre a delegar. |
 
 ## Uso
 
-El paquete completo son **14 archivos** (`00` … `11b`). `apply.sh` los enumera y, antes de
+El paquete completo son **16 archivos** (`00` … `11d`). `apply.sh` los enumera y, antes de
 conectar, contrasta esa lista con el directorio: si se añade una migración sin enumerarla,
 aborta en vez de aplicar el paquete a medias.
 

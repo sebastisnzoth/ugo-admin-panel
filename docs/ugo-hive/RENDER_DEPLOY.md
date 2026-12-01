@@ -53,8 +53,12 @@ HIVE_MIGRATOR_DATABASE_URL=… HIVE_CONFIRM_ACTIVATION=APLICAR \
 # 4 · comprobar el arranque y la IDENTIDAD del código desplegado:
 curl -fsS https://<servicio>.onrender.com/healthz | tee /dev/stderr
 #     → 200 {ok:true, service:"ugo-hive-console-api", environment:"TEST",
-#            code_version:"stage8-console-v3",
-#            capabilities:["snapshot","orders","plans","plan_authorization","plan_dispatch"]}
+#            code_version:"stage8-console-v4",
+#            capabilities:["snapshot","orders","plans","plan_authorization"],
+#            deployment_holds:["plan_dispatch"]}
+#     `plan_dispatch` NO figura en capabilities y sí en deployment_holds: el despacho de planes
+#     sigue retenido en la base (EXECUTE revocado) hasta completar la verificación del worker
+#     real. Anunciarlo como disponible sería mentir en el endpoint de reconciliación.
 #     Si code_version no es el esperado o faltan capabilities, lo desplegado está atrasado:
 #     repuntar la rama y redeploy manual (autoDeploy está desactivado a propósito).
 #     Y en el log: CONSOLE_API_LISTENING con "read_only": true y "privileged_credentials": false

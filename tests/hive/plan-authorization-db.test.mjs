@@ -8,8 +8,13 @@ import { startPostgres, postgresAvailable, migrationFiles } from '../../scripts/
 //
 // Lo que se demuestra: la autorización es una FILA en la base (no un prompt, no un nombre),
 // y el despacho de una tarea se niega si falta la autorización, si el agente no está
-// OPERATIVE o si una dependencia no terminó bien. Se prueba con el rol de escritura de la
-// consola, no con el superusuario: si el rol pudiera saltarse la función, la prueba fallaría.
+// OPERATIVE o si una dependencia no terminó bien.
+//
+// El despacho está RETENIDO en esta generación: EXECUTE de `console_dispatch_plan_task` fue
+// revocado de los roles de consola, así que la consola no puede encolar planes todavía. Por
+// eso las comprobaciones de la lógica de despacho se hacen con el dueño de la función, y la
+// retención se comprueba aparte, de forma explícita: si algún día se re-concede sin querer,
+// esta prueba falla.
 
 const REPLICA = 'tests/hive/fixtures/neon_existing_schema.sql'
 const WRITER = 'hive_console_writer'
@@ -40,6 +45,9 @@ const must = sql => {
   return result
 }
 const asReader = sql => psql(sql, { as: READER, password: READER_PASSWORD })
+// El dueño de la función ejecuta el despacho: sirve para probar su LÓGICA mientras la
+// concesión a las consolas permanece retenida a propósito.
+const asOwner = sql => psql(sql)
 const sqlLiteral = text => `$t$${text}$t$`
 
 test('la autorización es una fila persistida y el despacho la exige', { skip: unavailable(), timeout: 180000 }, async () => {
@@ -75,10 +83,19 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   const saved = asWriter(`select hive.console_save_plan('${user}'::uuid, '${request}'::uuid, ${sqlLiteral(PIX)}, $j$${JSON.stringify(plan)}$j$::jsonb)`)
   assert.ok(saved.ok, saved.err)
 
-  // 1 · Sin autorización no se despacha NADA.
-  const notAuthorized = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
-  assert.equal(notAuthorized.ok, false)
-  assert.match(notAuthorized.err, /AUTHORIZATION_REQUIRED/)
+  // 0 · Retención de despliegue: las consolas NO pueden despachar planes todavía.
+  const heldWriter = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  assert.equal(heldWriter.ok, false)
+  assert.match(heldWriter.err, /permission denied for function console_dispatch_plan_task/)
+  const heldReader = asReader(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  assert.equal(heldReader.ok, false)
+  assert.match(heldReader.err, /permission denied|does not exist/)
+
+  // 1 · Con el interruptor apagado no se despacha NADA, ni siquiera con el dueño de la
+  //     función: el interruptor manda por encima de cualquier autorización.
+  const switchOff = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  assert.equal(switchOff.ok, false)
+  assert.match(switchOff.err, /PLAN_EXECUTION_DISABLED/)
 
   // 2 · Con el interruptor apagado, autorizar se niega.
   const disabled = asWriter(`select hive.console_authorize_plan('${user}'::uuid, '${request}'::uuid, 'superadmin-ugo', 'revisión Pix autorizada')`)
@@ -87,6 +104,10 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
 
   // 3 · Un autorizador anónimo no vale aunque el interruptor esté encendido.
   must(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
+  // Con el interruptor encendido pero SIN autorización registrada, el despacho se niega.
+  const notAuthorized = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  assert.equal(notAuthorized.ok, false)
+  assert.match(notAuthorized.err, /AUTHORIZATION_REQUIRED/)
   const anonymous = asWriter(`select hive.console_authorize_plan('${user}'::uuid, '${request}'::uuid, 'x', 'motivo suficiente')`)
   assert.equal(anonymous.ok, false)
   assert.match(anonymous.err, /AUTHORIZER_REQUIRED/)
@@ -102,7 +123,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.equal(asReader(`select hive.console_authorize_plan('${user}'::uuid, '${request}'::uuid, 'otro-autor-x', 'motivo distinto ok')`).ok, false)
 
   // 6 · El agente sigue REGISTERED: el despacho se niega. No se activa nada por autorizar.
-  const registered = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  const registered = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
   assert.equal(registered.ok, false)
   assert.match(registered.err, /AGENT_NOT_AUTHORIZED/)
   assert.equal(psql(`select state from hive.agents where agent_key = 'finance-agent'`).out, 'REGISTERED')
@@ -118,33 +139,33 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.match(second.err, /OPERATIVE_LIMIT_REACHED/)
 
   // 8 · Ahora sí se encola D7, con clave determinista, y repetirlo no duplica.
-  const dispatched = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  const dispatched = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
   assert.ok(dispatched.ok, dispatched.err)
   assert.match(dispatched.out, /"deduplicated": false/)
-  const again = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
+  const again = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D7')`)
   assert.ok(again.ok, again.err)
   assert.match(again.out, /"deduplicated": true/)
   assert.equal(psql(`select count(*) from hive.jobs where idempotency_key = 'plan:${request}:D7'`).out, '1')
   assert.equal(psql(`select payload ->> 'plan_task' from hive.jobs where idempotency_key = 'plan:${request}:D7'`).out, 'D7')
 
   // 9 · QA (D9) no se encola mientras Finanzas y Tecnología no hayan terminado bien.
-  const pending = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
+  const pending = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
   assert.equal(pending.ok, false)
   assert.match(pending.err, /DEPENDENCY_PENDING/)
 
   // 10 · Dependencia fallida → se bloquea, no se "sigue igual".
   must(`update hive.jobs set state = 'FAILED' where idempotency_key = 'plan:${request}:D7'`)
-  const blocked = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
+  const blocked = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
   assert.equal(blocked.ok, false)
   assert.match(blocked.err, /DEPENDENCY_FAILED/)
 
   // 11 · Una tarea que no es del plan no se despacha.
-  const foreign = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D99')`)
+  const foreign = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D99')`)
   assert.equal(foreign.ok, false)
   assert.match(foreign.err, /TASK_NOT_IN_PLAN/)
 
   // 12 · Otro usuario no puede despachar el plan ajeno aunque conozca el request_id.
-  const foreignUser = asWriter(`select hive.console_dispatch_plan_task('${other}'::uuid, '${request}'::uuid, 'D8')`)
+  const foreignUser = asOwner(`select hive.console_dispatch_plan_task('${other}'::uuid, '${request}'::uuid, 'D8')`)
   assert.equal(foreignUser.ok, false)
   assert.match(foreignUser.err, /PLAN_NOT_FOUND/)
 
@@ -162,7 +183,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   must(`update hive.settings set value = 'true'::jsonb where key = 'emergency_stop'`)
   assert.equal(psql(`select value #>> '{}' from hive.settings where key = 'emergency_stop'`).out, 'true')
   try {
-    const stopped = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
+    const stopped = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D9')`)
     assert.equal(stopped.ok, false, 'con la parada de emergencia activa no se encola nada')
     assert.match(stopped.err, /STOPPED/)
     // La autorización sigue vigente: lo que frena es el interruptor, no una revocación.
@@ -176,7 +197,7 @@ test('la autorización es una fila persistida y el despacho la exige', { skip: u
   assert.ok(revoked.ok, revoked.err)
   assert.equal(psql(`select mode from hive.plan_authorization where request_id = '${request}'`).out, 'REVOKED')
   assert.equal(psql(`select revoked_by from hive.plan_authorization where request_id = '${request}'`).out, 'superadmin-ugo')
-  const afterRevoke = asWriter(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D8')`)
+  const afterRevoke = asOwner(`select hive.console_dispatch_plan_task('${user}'::uuid, '${request}'::uuid, 'D8')`)
   assert.equal(afterRevoke.ok, false)
   assert.match(afterRevoke.err, /AUTHORIZATION_REQUIRED/)
 

@@ -124,6 +124,7 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
         environment: 'TEST',
         code_version: CODE_VERSION,
         capabilities: CODE_CAPABILITIES,
+        deployment_holds: CODE_HOLDS,
       })
     }
     if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
@@ -178,6 +179,10 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
         return reply(req,res,202,orders.submit(identity.userId,body.request_id,body.prompt.trim()))
       } catch(error) {
         const code=error?.code
+        // El despacho de planes sigue retenido en la base (EXECUTE revocado): se dice tal cual,
+        // en vez de devolver un 500 genérico que parecería una caída del servidor.
+        if(/permission denied for function console_dispatch_plan_task/i.test(String(error?.message??'')))
+          return reply(req,res,409,{code:'PLAN_DISPATCH_HELD'})
         if(['DAILY_LIMIT','STOPPED','IDEMPOTENCY_CONFLICT'].includes(code)) return reply(req,res,409,{code})
         // Estados de plan: son decisiones del servidor, no caídas. Se devuelven como 409 con
         // el código exacto para que la consola pueda explicarlos sin inventar el motivo.
@@ -211,10 +216,13 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
  */
 // Generación del código de la consola. Se sube a mano cuando cambian las rutas: sirve para
 // reconciliar lo desplegado con el commit probado sin adivinar (GET /healthz).
-export const CODE_VERSION = 'stage8-console-v3'
-export const CODE_CAPABILITIES = Object.freeze([
-  'snapshot', 'orders', 'plans', 'plan_authorization', 'plan_dispatch',
-])
+export const CODE_VERSION = 'stage8-console-v4'
+// Lo que ESTE despliegue puede hacer de verdad. `plan_dispatch` no está: el despacho de planes
+// sigue retenido en la base (EXECUTE revocado) hasta que el worker real, la revalidación de
+// autorización y el contexto ligado al lease estén verificados. Anunciarlo sería mentir en el
+// único endpoint que existe para reconciliar lo desplegado.
+export const CODE_CAPABILITIES = Object.freeze(['snapshot', 'orders', 'plans', 'plan_authorization'])
+export const CODE_HOLDS = Object.freeze(['plan_dispatch'])
 
 export const AUTH_MODES = Object.freeze(['user', 'allowlist', 'service'])
 

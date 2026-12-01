@@ -105,10 +105,13 @@ test('métodos, query strings, orígenes y rutas quedan acotados', async () => {
     assert.equal(healthBody.environment, 'TEST')
     // El endpoint se autoidentifica: es la única forma de reconciliar lo desplegado en Render
     // (vinculado a otra rama) con el commit probado, sin adivinar.
-    assert.equal(healthBody.code_version, 'stage8-console-v3')
-    for (const capability of ['snapshot', 'orders', 'plans', 'plan_authorization', 'plan_dispatch']) {
+    assert.equal(healthBody.code_version, 'stage8-console-v4')
+    for (const capability of ['snapshot', 'orders', 'plans', 'plan_authorization']) {
       assert.ok(healthBody.capabilities.includes(capability), capability)
     }
+    // El despacho sigue retenido: anunciarlo sería mentir sobre lo que el despliegue puede hacer.
+    assert.equal(healthBody.capabilities.includes('plan_dispatch'), false)
+    assert.deepEqual(healthBody.deployment_holds, ['plan_dispatch'])
     const allowed = await fetch(`${base}/api/hive/snapshot`, { headers: { authorization: token, origin: [...ALLOWED_ORIGINS][0] } })
     assert.equal(allowed.status, 200)
     assert.equal(allowed.headers.get('access-control-allow-origin'), [...ALLOWED_ORIGINS][0])
@@ -410,4 +413,27 @@ test('TEST orders require active superadmin, exact origin, bounded JSON and idem
   assert.equal(list.status,200)
   assert.deepEqual(await list.json(),{environment:'TEST',orders:[]})
  })
+})
+
+test('el despacho retenido se informa como tal, no como una caída del servidor', async () => {
+  // La base sigue negando el despacho de planes (EXECUTE revocado). La consola tiene que
+  // recibir un 409 con el motivo exacto: ni un 500 que parezca un bug, ni un 200 optimista.
+  const origin = 'https://test.example'
+  const uid = '12345678-1234-1234-1234-123456789abc'
+  const request = '87654321-1234-1234-1234-123456789abc'
+  const identity = { userId: uid, superadmin: true, active: true }
+  const orders = {
+    list: () => [],
+    dispatch: () => { const error = new Error('permission denied for function console_dispatch_plan_task'); throw error },
+  }
+  const handler = createHiveConsoleApi({ reader: readerOf(normalizeSnapshot(VALID)), verifyToken: async () => identity, allowedOrigins: [origin], orders })
+  await withServer(handler, async base => {
+    const response = await fetch(`${base}/api/hive/plans/dispatch`, {
+      method: 'POST',
+      headers: { authorization: token, origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ request_id: request, task_key: 'D7', approved_by: 'sebastisnzoth', reason: 'autorización registrada' }),
+    })
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).code, 'PLAN_DISPATCH_HELD')
+  })
 })
