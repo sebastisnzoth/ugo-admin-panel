@@ -53,6 +53,8 @@ const translations={
 type HiveStatus={environment:string;backend:{reachable:boolean;state?:'ONLINE'|'TIMEOUT'|'HTTP_ERROR'|'NETWORK_ERROR';http_status?:number|null;checked_at:string;latency_ms:number};backup:{state:string;version?:string;bytes?:number;created_at?:string};inference:{state:string};autonomy:{state:string}}
 type Tab='overview'|'chat'|'departments'
 type OrderView={
+ source?:'superadmin'|'plan';request_id?:string|null;plan_task?:string|null;department_id?:number|null;agent_key?:string|null;
+ delegation?:{session?:string;transport_completed?:boolean;delegation_verified?:boolean;verification_status?:string;transport_trace?:{tool:string;completed:boolean;timed_out?:boolean|null}[]}|null
  id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string
  independent_review?:{evaluator_version:string;reviewed_at:string;evaluation:{functional_status:string;controls?:number;reasons?:string[];method?:string}}|null
  evaluation?:{
@@ -73,6 +75,7 @@ function OrderCard({order,chat}:{order:OrderView;chat:ChatCopy}){
  const fallbackControls=Math.min(3,new Set(Array.from((order.response||'').matchAll(/^\s*(?:#{1,6}\s*)?(?:\*\*)?CONTROL\s+([1-3])\b/gim),match=>match[1])).size)
  return <article className="ugo-hive-order" data-state={order.state}>
   <header className="ugo-hive-order-head"><span className="ugo-hive-order-state">{order.state}</span><time dateTime={order.created_at}>{order.created_at}</time></header>
+  {order.source==='plan'?<div className="ugo-hive-plan-job-label">{order.plan_task??'—'} · {order.agent_key??'—'} · {order.id}</div>:null}
   <p className="ugo-hive-order-prompt">{order.prompt}</p>
   {order.response?<div className="ugo-hive-order-response"><SafeMarkdown text={order.response}/></div>:<p className="ugo-hive-order-pending">{chat.noResponseYet}</p>}
   {evaluation?<section className="ugo-hive-evaluation" aria-label={chat.executionEvidence}>
@@ -84,6 +87,7 @@ function OrderCard({order,chat}:{order:OrderView;chat:ChatCopy}){
    {evaluation.context_version?<div><span>{chat.contextVersion}</span> {evaluation.context_version}</div>:null}
    <div><span>{chat.specialistTokens}</span> {evaluation.specialist_tokens??chat.unknown}</div>
    {evaluation.delegation_verified===true?<div>{chat.delegationVerified}</div>:null}
+    {order.source==='plan'&&order.delegation?<div className="ugo-hive-transport-evidence"><strong>{chat.executionEvidence}</strong><div>{order.delegation.delegation_verified===true?chat.delegationVerified:chat.specialistIdentityPending}</div>{order.delegation.transport_trace?.map((event,i)=><div key={i}>{event.tool} · {event.completed?chat.transportCompleted:chat.unknown}{event.timed_out===true?' · TIMEOUT':''}</div>)}{order.delegation.session?<small>{order.delegation.session}</small>:null}</div>:null}
    {evaluation.quality_evidence?<div><span>{chat.qaControls}</span> {(controls??fallbackControls)}/3 · {chat.independentRequired}</div>:null}
    <div><span>{chat.leadTokens}</span> {evaluation.lead_tokens??'—'} · {chat.cache} {evaluation.cache_read_tokens??'—'}</div>
    <div><span>{chat.totalCost}</span> {evaluation.cost_usd==null?chat.unknown:'USD '+evaluation.cost_usd} · {evaluation.accounting_status??'—'}</div>
@@ -104,13 +108,14 @@ export function HiveConsole(){
  const copy=planCopy(locale)
  const chat=chatCopy(locale)
  const ui=locale.startsWith('pt')?{title:'Ordens TEST · Direção executiva',hint:'Análise textual experimental. Uma ordem por dia UTC. Custo e consumo total não verificados.',send:'Enviar ordem',refresh:'Atualizar ordens',empty:'Nenhuma ordem enviada.',wait:'Enviando…',error:'Não foi possível concluir',ready:'ORDENS TEST DISPONÍVEIS',unavailable:'ORDENS TEST INDISPONÍVEIS',placeholder:'Descreva a tarefa de análise'}:locale.startsWith('es')?{title:'Órdenes TEST · Dirección ejecutiva',hint:'Análisis textual experimental. Una orden por día UTC. Coste y consumo total no verificados.',send:'Enviar orden',refresh:'Actualizar órdenes',empty:'Sin órdenes enviadas.',wait:'Enviando…',error:'No se pudo completar',ready:'ÓRDENES TEST DISPONIBLES',unavailable:'ÓRDENES TEST NO DISPONIBLES',placeholder:'Describe la tarea de análisis'}:{title:'TEST orders · Executive direction',hint:'Experimental text analysis. One order per UTC day. Total cost and usage unverified.',send:'Send order',refresh:'Refresh orders',empty:'No submitted orders.',wait:'Sending…',error:'Request unsuccessful',ready:'TEST ORDERS AVAILABLE',unavailable:'TEST ORDERS UNAVAILABLE',placeholder:'Describe the analysis task'}
- type Order={id:string;state:string;prompt:string;response?:string|null;last_error?:string|null;created_at:string;independent_review?:{evaluator_version:string;reviewed_at:string;evaluation:{functional_status:string;controls?:number;reasons?:string[];method?:string}}|null;evaluation?:{functional_status?:string|null;judge_version?:string|null;functional_review?:{profile?:string;controls?:number;reasons?:string[];contract_coverage?:boolean}|null;context_records?:{key:string;revision:number}[]|null;specialist_tokens?:number|null;acceptance_profile?:string|null;quality_evidence?:{criteria_present?:boolean;numbered_controls?:number;requires_independent_review?:boolean}|null;delegation_verified?:boolean|null;lead_tokens?:number|null;cache_read_tokens?:number|null;accounting_status?:string|null;cost_policy?:string|null;cost_usd?:number|null;context_version?:string|null}|null}
+ type Order=OrderView
  type Plan={request_id:string;prompt:string;created_at:string;authorization?:{mode:string;approved_by?:string}|null;readiness?:{task_key:string;state:string}[]|null;plan:{version:string;mode:string;status:string;execution_authorized:false;tasks:{task_key:string;department_id:number;agent_key:string;catalog_state:string;depends_on:string[];profile?:{key:string;revision:number}|null;status:string}[]}}
  const[plans,setPlans]=useState<Plan[]>([])
  const[planBusy,setPlanBusy]=useState(false)
  const[planError,setPlanError]=useState('')
  const[planRequestId,setPlanRequestId]=useState('')
  const[orders,setOrders]=useState<Order[]>([])
+ const[showHistory,setShowHistory]=useState(false)
  const[ordersReady,setOrdersReady]=useState(false)
  const[orderBusy,setOrderBusy]=useState(false)
  const[orderError,setOrderError]=useState('')
@@ -273,7 +278,7 @@ export function HiveConsole(){
   {tab==='chat'&&<section className="ugo-hive-panel ugo-hive-chat">
    <div className="ugo-hive-chat-title"><div><h2>{ui.title}</h2><p>{ui.hint}</p></div><span>{ordersReady?ui.ready:ui.unavailable}</span></div>
    <div role="status" aria-live="polite">{orderError?ui.error+' · '+orderError:null}{pendingOrderIds?<p>{autoExpired?(locale.startsWith('pt')?'Atualização automática pausada. Consulte novamente.':locale.startsWith('es')?'Actualización automática pausada. Consultá nuevamente.':'Automatic refresh paused. Check again.'):(locale.startsWith('pt')?'Processando ordem… A resposta ou erro aparecerá automaticamente.':locale.startsWith('es')?'Procesando orden… La respuesta o el error aparecerá automáticamente.':'Processing order… Response or error will appear automatically.')}</p>:null}</div>
-   <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:orders.map(order=><OrderCard key={order.id} order={order} chat={chat}/>)}</div>
+   <div className="ugo-hive-chat-empty">{orders.length===0?<p>{ui.empty}</p>:<>{(showHistory?orders:orders.slice(0,3)).map(order=><OrderCard key={order.id} order={order} chat={chat}/>)}{orders.length>3?<button type="button" onClick={()=>setShowHistory(value=>!value)}>{showHistory?chat.hideHistory:chat.showHistory} ({orders.length})</button>:null}</>}</div>
    <label htmlFor="ugo-hive-message">{tr.message}</label><textarea id="ugo-hive-message" placeholder={ui.placeholder} disabled={!ordersReady||orderBusy} rows={3} maxLength={2000} value={message} onChange={e=>{setMessage(e.target.value);setRequestId('');setPlanRequestId('')}}/>
    <button type="button" disabled={!ordersReady||orderBusy||!message.trim()||live?.emergency.stop===true} onClick={()=>void submitOrder()}>{orderBusy?ui.wait:ui.send}</button>
    <button type="button" disabled={orderBusy} onClick={()=>void refreshOrders()}>{ui.refresh}</button>
@@ -301,7 +306,7 @@ export function HiveConsole(){
         <div><span>{copy.agentState}</span> {task.catalog_state}</div>
         <div><span>{copy.dependencies}</span> {task.depends_on.join(', ')||'—'}</div>
         <div><span>{copy.profile}</span> {task.profile?task.profile.key+'@'+task.profile.revision:'—'}</div>
-        <div><span>{copy.taskState}</span> {task.status}</div>
+        <div><span>{copy.taskState}</span> {plan.readiness?.find(row=>row.task_key===task.task_key)?.state??task.status}</div>
        </li>)}</ol>
       <section className="ugo-hive-plan-gate-box">
        <h4>{copy.authorizeTitle}</h4>
@@ -318,17 +323,17 @@ export function HiveConsole(){
         </label>
        </div>
        <div className="ugo-hive-plan-actions">
-        <button type="button" disabled={Boolean(actionBusy)||authorizer.trim().length<8||reason.trim().length<8||plan.plan.status==='BLOCKED'} onClick={()=>void runPlanAction('authorize',{request_id:plan.request_id})}>{actionBusy==='authorize:'+plan.request_id+':'?copy.authorizing:copy.authorize}</button>
+        <button type="button" disabled={live?.plan_execution_authorized!==true||Boolean(actionBusy)||authorizer.trim().length<8||reason.trim().length<8||plan.plan.status==='BLOCKED'} onClick={()=>void runPlanAction('authorize',{request_id:plan.request_id})}>{actionBusy==='authorize:'+plan.request_id+':'?copy.authorizing:copy.authorize}</button>
         <button type="button" disabled={Boolean(actionBusy)||plan.authorization?.mode!=='EXECUTE_APPROVED'} onClick={()=>void runPlanAction('revoke',{request_id:plan.request_id})}>{copy.revoke}</button>
        </div>
        <div className="ugo-hive-plan-readiness">
         {plan.plan.tasks.map(task=>{
           const ready=plan.readiness?.find(row=>row.task_key===task.task_key)?.state
-          const label=ready==='READY'?copy.dispatchReady:ready==='WAITING_DEPENDENCY'?copy.dispatchWaiting:ready==='DISPATCHED'?copy.dispatched:ready==='COMPLETED'?copy.completed:ready==='BLOCKED_BY_FAILURE'?copy.blockedByFailure:ready==='BLOCKED_AGENT_NOT_OPERATIVE'||ready==='BLOCKED_AGENT_MISSING'?copy.blockedAgent:copy.notExecutedYet
+          const label=ready==='READY'?copy.dispatchReady:ready==='WAITING_DEPENDENCY'?copy.dispatchWaiting:ready==='DISPATCHED'?copy.dispatched:ready==='COMPLETED'?copy.completed:ready==='FAILED'?chat.jobFailed:ready==='CANCELLED'?chat.jobCancelled:ready==='RUNNING'?chat.jobRunning:ready==='BLOCKED_BY_FAILURE'?copy.blockedByFailure:ready==='BLOCKED_AGENT_NOT_OPERATIVE'||ready==='BLOCKED_AGENT_MISSING'?copy.blockedAgent:copy.notExecutedYet
           return <div key={task.task_key} className="ugo-hive-plan-readiness-row" data-state={ready??'UNKNOWN'}>
            <span>{task.task_key} · {task.agent_key}</span>
            <small>{label}</small>
-           <button type="button" disabled={Boolean(actionBusy)||ready!=='READY'||plan.authorization?.mode!=='EXECUTE_APPROVED'||authorizer.trim().length<8||reason.trim().length<8} onClick={()=>void runPlanAction('dispatch',{request_id:plan.request_id,task_key:task.task_key})}>{copy.dispatch}</button>
+           <button type="button" disabled={true} onClick={()=>void runPlanAction('dispatch',{request_id:plan.request_id,task_key:task.task_key})}>{copy.dispatch}</button>
           </div>
         })}
        </div>
