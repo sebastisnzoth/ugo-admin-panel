@@ -362,3 +362,81 @@ test('los trabajos de caminos felices preservan la tarea histórica DONE', { ski
   assert.equal(server.psql(`select status from hive.jobs where idempotency_key = 'legacy-task-0001'`), 'DONE')
   assert.equal(server.psql(`select state from hive.jobs where idempotency_key = 'legacy-task-0001'`), 'SUCCEEDED')
 })
+
+// ── Delegación departamental de un plan, con la base y el rol reales ─────────────
+// Un trabajo despachado desde un plan NO puede ejecutarse con la orden cruda: el
+// especialista recibe perfil + dependencias, y al terminar queda evidencia verificable.
+// El proveedor es el mock local: no hay inferencia externa ni consumo real.
+test('un trabajo de plan delega con contexto departamental y persiste evidencia verificada', { skip: unavailable(), timeout: 240000 }, async () => {
+  const requestId = '7b1c9d20-0000-4000-8000-00000000p1an'.replace('p1an', '0a1b')
+  const userId = '99999999-1111-4111-8111-999999999999'
+  // El agente operativo del arnés viene de la réplica de Neon y puede no tener departamento
+  // asignado. Lo que importa aquí es la coherencia trabajo↔tarea: se usa el departamento real
+  // del trabajo (deptId), que es el que `reserve_job` devuelve al worker.
+  const agentKey = server.psql(`select agent_key from hive.agents where name = '${AGENT}'`)
+  const department = Number(deptId)
+
+  // Perfil vigente del departamento (la migración ya siembra uno por departamento; se acepta
+  // el que exista y, si ese departamento no tuviera, se declara para que el puente lo use).
+  const profileKey = server.psql(`select coalesce(
+      (select knowledge_key from hive.knowledge_revision where department_id = ${department} and kind = 'PROFILE' order by revision desc limit 1),
+      'department-custom')`)
+  server.psql(`insert into hive.knowledge_revision(knowledge_key, revision, department_id, kind, body, source, verification, author)
+    values ('${profileKey}', 2, ${department}, 'PROFILE', 'Perfil de prueba para la delegación de etapa 8.', 'tests/hive/worker-runtime', 'DECLARED', 'test')
+    on conflict (knowledge_key, revision) do nothing`)
+
+  const plan = {
+    version: 'stage8-plan-v1', mode: 'PLAN_ONLY', execution_authorized: false, requires_gate: true,
+    tasks: [{ task_key: 'T1', department_id: department, agent_key: agentKey, depends_on: [], status: 'PLANNED', execution_authorized: false }],
+  }
+  server.psql(`select hive.console_save_plan('${userId}'::uuid, '${requestId}'::uuid, 'Analizar la integración Pix de UGO', '${JSON.stringify(plan)}'::jsonb)`)
+
+  const jobId = JSON.parse(enqueue(`plan:${requestId}:T1`, { prompt: 'orden cruda sin contexto' })).job_id
+  const history = []
+  const worker = createWorker({ config: config(), client, logger: (...args) => history.push(args) })
+
+  const outcome = await worker.runOnce()
+  assert.equal(outcome.action, 'DONE', JSON.stringify(outcome) + JSON.stringify(history.slice(-3)))
+  assert.equal(await jobState(jobId), 'SUCCEEDED/DONE')
+
+  // 1 · El proveedor recibió el prompt de delegación, no la orden cruda.
+  const sent = String(mock.requests[mock.requests.length - 1].body.prompt ?? '')
+  assert.match(sent, /Orden: Analizar la integración Pix de UGO/)
+  assert.match(sent, new RegExp(`Departamento D${department} · agente ${agentKey}`))
+  assert.match(sent, new RegExp(`Perfil de conocimiento: ${profileKey}@2`))
+  assert.equal(sent.includes('orden cruda sin contexto'), false)
+
+  // 2 · La evidencia persistida acredita la delegación con sus identificadores.
+  const stored = JSON.parse(server.psql(`select result::text from hive.jobs where id = '${jobId}'`))
+  assert.equal(stored.delegation.delegation_verified, true)
+  assert.equal(stored.delegation.task_key, 'T1')
+  assert.equal(Number(stored.delegation.department_id), department)
+  assert.equal(stored.delegation.agent_key, agentKey)
+  assert.equal(stored.delegation.job_id, jobId)
+  assert.deepEqual(stored.delegation.context_records, [{ key: profileKey, revision: 2 }])
+
+  // 3 · Sin perfil para el departamento no se delega y NO se consume inferencia.
+  //     Se guardan y se restauran las filas sembradas: la prueba no deja la base cambiada.
+  const snapshot = server.psql(`select coalesce(jsonb_agg(to_jsonb(k)), '[]'::jsonb)::text
+    from hive.knowledge_revision k where k.department_id = ${department} and k.kind = 'PROFILE'`)
+  const before = mock.requests.length
+  const requestNoProfile = '7b1c9d20-0000-4000-8000-000000000002'
+  try {
+    server.psql(`delete from hive.knowledge_revision where department_id = ${department} and kind = 'PROFILE'`)
+    server.psql(`select hive.console_save_plan('${userId}'::uuid, '${requestNoProfile}'::uuid, 'Orden sin perfil departamental', '${JSON.stringify({
+      ...plan, tasks: [{ ...plan.tasks[0], task_key: 'T2' }],
+    })}'::jsonb)`)
+    const jobNoProfile = JSON.parse(enqueue(`plan:${requestNoProfile}:T2`, { prompt: 'otra' })).job_id
+    const refused = await worker.runOnce()
+    assert.equal(refused.action, 'FAILED')
+    assert.equal(refused.code, 'PROFILE_MISSING', JSON.stringify(refused))
+    assert.equal(mock.requests.length, before, 'sin perfil no se llama al proveedor')
+    assert.match(server.psql(`select last_error from hive.jobs where id = '${jobNoProfile}'`), /DELEGATION_REFUSED:PROFILE_MISSING/)
+  } finally {
+    server.psql(`delete from hive.knowledge_revision where department_id = ${department} and kind = 'PROFILE'`)
+    server.psql(`insert into hive.knowledge_revision
+      select * from jsonb_populate_recordset(null::hive.knowledge_revision, '${snapshot}'::jsonb)`)
+  }
+  assert.ok(Number(server.psql(`select count(*) from hive.knowledge_revision where department_id = ${department} and kind = 'PROFILE'`)) >= 1,
+    'los perfiles sembrados deben quedar restaurados')
+})

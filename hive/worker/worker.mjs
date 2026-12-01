@@ -21,6 +21,7 @@ import { resolveProvider, ProviderError } from './providers.mjs'
 import { inspect, sentinelSummary } from './sentinel.mjs'
 import { verdict as judgeVerdict } from './judge.mjs'
 import { existsSync } from 'node:fs'
+import { planExecution, executionEvidence, parsePlanJobKey } from './delegation.mjs'
 
 const startedAt = new Date().toISOString()
 
@@ -58,6 +59,44 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
   const leaseState = ({ id, token }) => client.run(
     `select hive.lease_state(:'job'::uuid, :'worker', :'token'::bigint)`,
     { job: id, worker: config.workerId, token: String(token) })
+
+  /**
+   * Lee, para un trabajo de plan, el plan persistido, el perfil de su departamento y los
+   * resultados de sus dependencias. Todo lo que no se pueda leer se devuelve vacío y el
+   * puente de delegación decidirá negarse: nunca se rellena con suposiciones.
+   */
+  function loadPlanContext(job) {
+    const parsed = parsePlanJobKey(job.idempotency_key)
+    if (!parsed) return { plan: null, profiles: [], dependencyResults: [], task: null, taskDepartmentId: null, profile: null }
+    // Una sola lectura, por función y no por tabla: el rol de ejecución no tiene (ni debe
+    // tener) SELECT sobre department_plans ni sobre la revisión de calidad. La función
+    // devuelve exactamente lo que hace falta y null si el plan o la tarea no existen — y
+    // entonces el puente de delegación se niega a ejecutar en vez de improvisar contexto.
+    let row = null
+    try {
+      row = client.json(`select hive.worker_plan_context(:'request'::uuid, :'task')::text`,
+        { request: parsed.request_id, task: parsed.task_key })
+    } catch (error) {
+      logger('warn', 'PLAN_CONTEXT_UNAVAILABLE', { job: job.id, code: String(error?.message ?? error).slice(0, 160) })
+      return { plan: null, profiles: [], dependencyResults: [], task: null, taskDepartmentId: null, profile: null }
+    }
+    if (!row) return { plan: null, profiles: [], dependencyResults: [], task: null, taskDepartmentId: null, profile: null }
+    const profile = row.profile ?? null
+    return {
+      // El puente recibe la misma forma que produciría el plan persistido.
+      plan: { request_id: row.request_id, prompt: row.order_text, plan: { tasks: [{
+        task_key: row.task_key,
+        department_id: row.department_id,
+        agent_key: row.agent_key,
+        depends_on: row.depends_on ?? [],
+      }] } },
+      profiles: profile ? [{ department_id: row.department_id, kind: 'PROFILE', knowledge_key: profile.key, revision: profile.revision }] : [],
+      dependencyResults: row.dependencies ?? [],
+      task: { task_key: row.task_key, department_id: row.department_id, agent_key: row.agent_key, depends_on: row.depends_on ?? [], profile },
+      taskDepartmentId: row.department_id,
+      profile: profile ? { knowledge_key: profile.key, revision: profile.revision, department_id: row.department_id } : null,
+    }
+  }
 
   async function runOnce() {
     state.iterations += 1
@@ -103,6 +142,34 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
       { job: job.id })
     logger('info', 'LEASED', { job: job.id, attempt: job.attempt, agent: job.agent_key, lease_token: token })
 
+    // ── Delegación departamental ────────────────────────────────────────────────
+    // Si el trabajo nace de un plan, el prompt NO es la orden cruda: se compone con el
+    // perfil del departamento y los resultados de sus dependencias. Si falta el perfil o la
+    // tarea no coincide, se falla el trabajo sin gastar inferencia.
+    const planContext = loadPlanContext(job)
+    const planned = planExecution({
+      job: { ...job, department_id: job.department_id ?? planContext.taskDepartmentId },
+      plan: planContext.plan,
+      profiles: planContext.profiles,
+      dependencyResults: planContext.dependencyResults,
+    })
+    if (planned.kind === 'REFUSED') {
+      logger('warn', 'DELEGATION_REFUSED', { job: job.id, code: planned.code })
+      client.json(`select hive.fail_job(:'job'::uuid, :'worker', :'token'::bigint, :'error', :'backoff'::int)::text`,
+        { job: job.id, worker: config.workerId, token: String(token), error: `DELEGATION_REFUSED:${planned.code}`, backoff: '60' })
+      state.jobsFailed += 1
+      return { action: 'FAILED', code: planned.code }
+    }
+    if (planned.kind === 'DELEGATED') {
+      logger('info', 'DELEGATION_READY', {
+        job: job.id,
+        department: planned.evidence.department_id,
+        agent: planned.evidence.agent_key,
+        profile: planned.evidence.profile,
+        dependencies: planned.evidence.dependencies.length,
+      })
+    }
+
     // ── Sentinel ────────────────────────────────────────────────────────────────
     const preQuota = quota(config.provider)
     const preCircuit = circuit(config.provider)
@@ -140,7 +207,9 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
     let failure = null
     try {
       const adapter = resolveProvider(config.provider)
-      result = await adapter.complete({ config, prompt: job.prompt, fetchImpl })
+      // El especialista recibe el prompt de delegación cuando lo hay; si no, el prompt
+      // original. Nunca ambos ni una versión "resumida" inventada.
+      result = await adapter.complete({ config, prompt: planned.prompt || job.prompt, fetchImpl })
       if (adapter.requiresBudget) {
         const after = client.json(`select hive.record_provider_call(:'provider', :'calls'::int, :'tokens'::bigint)::text`,
           { provider: config.provider, calls: '1', tokens: String((result.usage?.prompt_tokens ?? 0) + (result.usage?.completion_tokens ?? 0)) })
@@ -175,7 +244,15 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
 
     const completed = client.json(
       `select hive.complete_job(:'job'::uuid, :'worker', :'token'::bigint, :'result'::jsonb, :'effect')::text`,
-      { job: job.id, worker: config.workerId, token: String(token), result: JSON.stringify({ text: result.text, model: result.model, provider: result.provider, usage: result.usage, judge: judged.evidence }), effect: effectKey })
+      { job: job.id, worker: config.workerId, token: String(token), result: JSON.stringify({
+        text: result.text, model: result.model, provider: result.provider, usage: result.usage,
+        judge: judged.evidence,
+        // Evidencia de delegación: sin esto, un trabajo de plan sería indistinguible de una
+        // respuesta suelta y Judge no podría acreditar que hubo especialista.
+        delegation: planned.kind === 'DELEGATED'
+          ? executionEvidence({ planExecution: planned, job, resultText: result.text, task: planContext.task, profile: planContext.profile })
+          : planned.evidence,
+      }), effect: effectKey })
     // El servidor tiene la última palabra: si el lease se perdió, `ok=false` y NO se cuenta
     // como hecho (antes se registraba JOB_DONE aunque el servidor lo hubiera rechazado).
     if (!completed?.ok) {
