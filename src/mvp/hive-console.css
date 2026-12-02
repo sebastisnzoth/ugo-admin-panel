@@ -117,3 +117,31 @@
 .ugo-hive button:focus-visible,.ugo-hive input:focus-visible,.ugo-hive textarea:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
 .ugo-hive .ugo-hive-chat button:disabled,.ugo-hive .ugo-hive-plan button:disabled{opacity:1;color:#b9cbe4;background:#243247;border-color:#475a78}
 @media(max-width:600px){.ugo-hive .ugo-hive-chat-empty{padding:8px}.ugo-hive .ugo-hive-order-response{overflow-wrap:anywhere;min-width:0}.ugo-hive .ugo-hive-plan-gate-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Etapa 10 · empresa: organigrama, cadena de supervisión y bloqueos reales.
+   Mismo criterio que el resto de la consola: contraste AA sobre fondos oscuros y el estado
+   legible en texto, no sólo en color. */
+.ugo-hive-company{display:grid;gap:12px}
+.ugo-hive-company h3{margin:6px 0 0;font-size:17px;color:#f2f6ff}
+.ugo-hive-company-counts{margin:0;color:#dbe6f6}
+.ugo-hive-company-counts strong{color:#f8fafc;font-size:18px}
+.ugo-hive-company-root{align-self:start;justify-self:start;background:#1d2f52;border:1px solid #76a6ff;border-radius:999px;padding:8px 16px;font-size:13px;color:#e8f1ff;font-weight:600}
+.ugo-hive-company-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.ugo-hive-company-grid article{display:grid;gap:4px;background:#16243a;border:1px solid #3c4f6b;border-left:4px solid #64748b;border-radius:10px;padding:12px;font-size:12px;color:#dbe6f6}
+.ugo-hive-company-grid article[data-agent-state=OPERATIVE]{border-left-color:#4ade80}
+.ugo-hive-company-grid article[data-agent-state=CONNECTED]{border-left-color:#93c5fd}
+.ugo-hive-company-grid article[data-agent-state=REGISTERED]{border-left-color:#fbbf24}
+.ugo-hive-company-grid article[data-agent-state=DISABLED]{border-left-color:#f87171}
+.ugo-hive-company-grid article[data-agent-state=MISSING]{border-left-color:#f87171}
+.ugo-hive-company-grid article[data-agent-state=UNKNOWN]{border-left-color:#94a3b8}
+.ugo-hive-company-grid strong{color:#f8fafc;font-size:13px}
+.ugo-hive-company-grid small{color:#c9d7ea;line-height:1.45}
+.ugo-hive-company-badge{align-self:start;justify-self:start;border:1px solid #93c5fd;border-radius:999px;padding:1px 8px;font-size:10px;color:#dbeafe}
+.ugo-hive-company-chain{margin:0;padding-left:20px;display:grid;gap:6px;color:#dbe6f6;font-size:13px}
+.ugo-hive-company-chain li{display:grid;gap:2px}
+.ugo-hive-company-chain small{color:#b9cbe4}
+.ugo-hive-company-chain li[data-step-kind=HUMAN_GATE] strong{color:#fcd34d}
+.ugo-hive-company-awaiting{color:#fcd34d}
+.ugo-hive-company-blocked{color:#fecaca}
+.ugo-hive-company-blockers{margin:0;padding-left:20px;color:#fecaca;font-size:13px}
+@media(max-width:600px){.ugo-hive-company-grid{grid-template-columns:1fr}}

@@ -21,6 +21,13 @@ marca nada como hecho.
 | `providers.mjs` | `mock` (sólo pruebas), `local` (loopback aprobado), `openrouter`/`openclaw` (cerrados), `freellmapi` (cerrado por política) |
 | `sentinel.mjs` | guardas deterministas **antes** de ejecutar |
 | `judge.mjs` | veredicto determinista **sobre** el resultado |
+| `specialist-identity.mjs` | identidad del especialista por evidencia de transporte (`VERIFIED`/`NOT_EVIDENCED`/`MISMATCH`/`NOT_APPLICABLE`) |
+| `company-charter.mjs` | carta de la empresa: 13 departamentos, organigrama, criterios de aceptación y cadena de supervisión |
+| `company-mission.mjs` | misión D1_INITIAL → D9_QA → D14_AUDIT → D1_FINAL → SUPER_ADMIN, en PLAN_ONLY, con auditoría del plan |
+| `company-controls.mjs` | diez controles de autonomía (ciclos, duplicados, autoaprobación, autorización, reintentos, evidencia, identidad, presupuesto, resultados inventados, modificaciones) |
+| `company-collaboration.mjs` | traspasos entre departamentos, hallazgos, mejoras y escalamiento humano, con límites |
+| `company-evidence.mjs` | seis dimensiones separadas: transporte, identidad, técnica, funcional, auditoría y autorización humana |
+| `company-state.mjs` | estado de la empresa para la consola, con `UNKNOWN` explícito y sin simulación |
 | `emergency.sh` | interruptor de emergencia (archivo local + ajuste en base) |
 | `run.sh` | arranque con techo de un solo trabajo y un solo agente |
 | `sql/worker_login.sql` | aprovisiona el **login** del worker con guardas y verifica privilegios |

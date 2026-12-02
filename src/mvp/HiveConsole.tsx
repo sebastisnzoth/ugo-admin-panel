@@ -5,13 +5,15 @@ import{HIVE_CATALOG,HIVE_QUOTA_POLICY}from'./hiveCatalog'
 import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,type HiveSnapshot}from'./hiveConsoleApi'
 import{planCopy,planStatusLabel}from'./hivePlanCopy'
 import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
+import{buildCompanyView}from'./companyCharter'
+import{companyCopy}from'./companyCopy'
 import{SafeMarkdown}from'./HiveMarkdownView'
 import'./hive-console.css'
 
 const STATUS_TIMEOUT_MS=8000
 const translations={
  'pt-BR':{
- brand:'U.GO · SUPER ADMIN', liveTitle:'Dados reais da fila',liveOff:'Endpoint de produção não configurado neste ambiente.',liveUnavailable:'API de Hive indisponível ou sem permissão para esta sessão.',liveWait:'Consultando a API autenticada…',liveQueued:'Na fila',liveLeased:'Em execução',liveDone:'Concluídas',liveFailed:'Falhas',liveAgentsLabel:'Agentes',liveOperative:'Operativos',liveEmergency:'Parada de emergência',liveEmergencyOn:'ATIVA',liveEmergencyOff:'inativa',liveMonthly:'Cota mensal',liveUpdated:'Atualizado', deptRealTitle:'Departamentos e agentes (estado real)',deptRealHint:'Contagem por estado lida da API autenticada; nenhum agente é declarado operativo por esta tela.',deptTotal:'total',deptUnassigned:'sem departamento',deptOperative:'operativos',deptConnected:'conectados',deptRegistered:'registrados',deptDisabled:'desabilitados',liveSchema:'esquema',statusUnavailable:'Status de TEST indisponível',backupLabel:'backup',navLabel:'Navegação Hive',overview:'Visão geral',chat:'Chat IA',departments:'Departamentos',heading:'Centro de inteligência',disabled:'INFERÊNCIA DESATIVADA',
+ brand:'U.GO · SUPER ADMIN', liveTitle:'Dados reais da fila',liveOff:'Endpoint de produção não configurado neste ambiente.',liveUnavailable:'API de Hive indisponível ou sem permissão para esta sessão.',liveWait:'Consultando a API autenticada…',liveQueued:'Na fila',liveLeased:'Em execução',liveDone:'Concluídas',liveFailed:'Falhas',liveAgentsLabel:'Agentes',liveOperative:'Operativos',liveEmergency:'Parada de emergência',liveEmergencyOn:'ATIVA',liveEmergencyOff:'inativa',liveMonthly:'Cota mensal',liveUpdated:'Atualizado', deptRealTitle:'Departamentos e agentes (estado real)',deptRealHint:'Contagem por estado lida da API autenticada; nenhum agente é declarado operativo por esta tela.',deptTotal:'total',deptUnassigned:'sem departamento',deptOperative:'operativos',deptConnected:'conectados',deptRegistered:'registrados',deptDisabled:'desabilitados',liveSchema:'esquema',statusUnavailable:'Status de TEST indisponível',backupLabel:'backup',navLabel:'Navegação Hive',overview:'Visão geral',chat:'Chat IA',departments:'Departamentos',company:'Empresa',heading:'Centro de inteligência',disabled:'INFERÊNCIA DESATIVADA',
  router:'Router Hive',prepared:'PREPARADO',routerInfo:'Código integrado; execução real ainda não verificada.',
  provider:'FreeLLMAPI / OpenRouter',unverified:'NÃO VERIFICADO',providerInfo:'Provedor, modelo, endpoint, pinning e custo pendentes de verificação.',
  remote:'Render / persistência',remoteInfo:'Disponibilidade remota não comprovada.',timeout:'SEM RESPOSTA EM 8 S',retry:'Tentar novamente',
@@ -24,7 +26,7 @@ const translations={
  quotaTitle:'Política de cotas',quotaUnknown:'Consumo real: DESCONHECIDO · aplicam-se limites conservadores',quotaNotUsed:'A escada abaixo é política declarada. Não é consumo medido.'
  },
  'es':{
- brand:'U.GO · SUPER ADMIN', liveTitle:'Datos reales de la cola',liveOff:'Endpoint de producción no configurado en este entorno.',liveUnavailable:'API de Hive no disponible o sin permiso para esta sesión.',liveWait:'Consultando la API autenticada…',liveQueued:'En cola',liveLeased:'En ejecución',liveDone:'Completadas',liveFailed:'Fallidas',liveAgentsLabel:'Agentes',liveOperative:'Operativos',liveEmergency:'Parada de emergencia',liveEmergencyOn:'ACTIVA',liveEmergencyOff:'inactiva',liveMonthly:'Cuota mensual',liveUpdated:'Actualizado', deptRealTitle:'Departamentos y agentes (estado real)',deptRealHint:'Conteo por estado leído de la API autenticada; esta pantalla no declara ningún agente operativo.',deptTotal:'total',deptUnassigned:'sin departamento',deptOperative:'operativos',deptConnected:'conectados',deptRegistered:'registrados',deptDisabled:'deshabilitados',liveSchema:'esquema',statusUnavailable:'Estado de TEST no disponible',backupLabel:'respaldo',navLabel:'Navegación Hive',overview:'Vista general',chat:'Chat IA',departments:'Departamentos',heading:'Centro de inteligencia',disabled:'INFERENCIA DESACTIVADA',
+ brand:'U.GO · SUPER ADMIN', liveTitle:'Datos reales de la cola',liveOff:'Endpoint de producción no configurado en este entorno.',liveUnavailable:'API de Hive no disponible o sin permiso para esta sesión.',liveWait:'Consultando la API autenticada…',liveQueued:'En cola',liveLeased:'En ejecución',liveDone:'Completadas',liveFailed:'Fallidas',liveAgentsLabel:'Agentes',liveOperative:'Operativos',liveEmergency:'Parada de emergencia',liveEmergencyOn:'ACTIVA',liveEmergencyOff:'inactiva',liveMonthly:'Cuota mensual',liveUpdated:'Actualizado', deptRealTitle:'Departamentos y agentes (estado real)',deptRealHint:'Conteo por estado leído de la API autenticada; esta pantalla no declara ningún agente operativo.',deptTotal:'total',deptUnassigned:'sin departamento',deptOperative:'operativos',deptConnected:'conectados',deptRegistered:'registrados',deptDisabled:'deshabilitados',liveSchema:'esquema',statusUnavailable:'Estado de TEST no disponible',backupLabel:'respaldo',navLabel:'Navegación Hive',overview:'Vista general',chat:'Chat IA',departments:'Departamentos',company:'Empresa',heading:'Centro de inteligencia',disabled:'INFERENCIA DESACTIVADA',
  router:'Router Hive',prepared:'PREPARADO',routerInfo:'Código integrado; ejecución real todavía no verificada.',
  provider:'FreeLLMAPI / OpenRouter',unverified:'NO VERIFICADO',providerInfo:'Proveedor, modelo, endpoint, pinning y costo pendientes de verificación.',
  remote:'Render / persistencia',remoteInfo:'Disponibilidad remota no comprobada.',timeout:'SIN RESPUESTA EN 8 S',retry:'Reintentar',
@@ -37,7 +39,7 @@ const translations={
  quotaTitle:'Política de cuotas',quotaUnknown:'Consumo real: DESCONOCIDO · se aplican límites conservadores',quotaNotUsed:'La escalera siguiente es política declarada. No es consumo medido.'
  },
  'en':{
- brand:'U.GO · SUPER ADMIN', liveTitle:'Real queue data',liveOff:'Production endpoint not configured in this environment.',liveUnavailable:'Hive API unavailable or not permitted for this session.',liveWait:'Querying the authenticated API…',liveQueued:'Queued',liveLeased:'Running',liveDone:'Completed',liveFailed:'Failed',liveAgentsLabel:'Agents',liveOperative:'Operative',liveEmergency:'Emergency stop',liveEmergencyOn:'ACTIVE',liveEmergencyOff:'inactive',liveMonthly:'Monthly quota',liveUpdated:'Updated', deptRealTitle:'Departments and agents (real state)',deptRealHint:'Counts by state read from the authenticated API; this screen never declares an agent operative.',deptTotal:'total',deptUnassigned:'unassigned',deptOperative:'operative',deptConnected:'connected',deptRegistered:'registered',deptDisabled:'disabled',liveSchema:'schema',statusUnavailable:'TEST status unavailable',backupLabel:'backup',navLabel:'Hive navigation',overview:'Overview',chat:'AI Chat',departments:'Departments',heading:'Intelligence center',disabled:'INFERENCE DISABLED',
+ brand:'U.GO · SUPER ADMIN', liveTitle:'Real queue data',liveOff:'Production endpoint not configured in this environment.',liveUnavailable:'Hive API unavailable or not permitted for this session.',liveWait:'Querying the authenticated API…',liveQueued:'Queued',liveLeased:'Running',liveDone:'Completed',liveFailed:'Failed',liveAgentsLabel:'Agents',liveOperative:'Operative',liveEmergency:'Emergency stop',liveEmergencyOn:'ACTIVE',liveEmergencyOff:'inactive',liveMonthly:'Monthly quota',liveUpdated:'Updated', deptRealTitle:'Departments and agents (real state)',deptRealHint:'Counts by state read from the authenticated API; this screen never declares an agent operative.',deptTotal:'total',deptUnassigned:'unassigned',deptOperative:'operative',deptConnected:'connected',deptRegistered:'registered',deptDisabled:'disabled',liveSchema:'schema',statusUnavailable:'TEST status unavailable',backupLabel:'backup',navLabel:'Hive navigation',overview:'Overview',chat:'AI Chat',departments:'Departments',company:'Company',heading:'Intelligence center',disabled:'INFERENCE DISABLED',
  router:'Hive Router',prepared:'PREPARED',routerInfo:'Code integrated; real runtime not yet verified.',
  provider:'FreeLLMAPI / OpenRouter',unverified:'NOT VERIFIED',providerInfo:'Provider, model, endpoint, pinning and cost require verification.',
  remote:'Render / persistence',remoteInfo:'Remote availability unverified.',timeout:'NO RESPONSE IN 8 S',retry:'Retry',
@@ -51,7 +53,7 @@ const translations={
  }
 } as const
 type HiveStatus={environment:string;backend:{reachable:boolean;state?:'ONLINE'|'TIMEOUT'|'HTTP_ERROR'|'NETWORK_ERROR';http_status?:number|null;checked_at:string;latency_ms:number};backup:{state:string;version?:string;bytes?:number;created_at?:string};inference:{state:string};autonomy:{state:string}}
-type Tab='overview'|'chat'|'departments'
+type Tab='overview'|'chat'|'departments'|'company'
 type OrderView={
  source?:'superadmin'|'plan';request_id?:string|null;plan_task?:string|null;department_id?:number|null;agent_key?:string|null;
  delegation?:{session?:string;transport_completed?:boolean;delegation_verified?:boolean;verification_status?:string;transport_trace?:{tool:string;completed:boolean;timed_out?:boolean|null}[]}|null
@@ -107,6 +109,7 @@ export function HiveConsole(){
  const tr=locale.startsWith('pt')?translations['pt-BR']:locale.startsWith('es')?translations.es:translations.en
  const copy=planCopy(locale)
  const chat=chatCopy(locale)
+ const co=companyCopy(locale)
  const ui=locale.startsWith('pt')?{title:'Ordens TEST · Direção executiva',hint:'Análise textual experimental. Uma ordem por dia UTC. Custo e consumo total não verificados.',send:'Enviar ordem',refresh:'Atualizar ordens',empty:'Nenhuma ordem enviada.',wait:'Enviando…',error:'Não foi possível concluir',ready:'ORDENS TEST DISPONÍVEIS',unavailable:'ORDENS TEST INDISPONÍVEIS',placeholder:'Descreva a tarefa de análise'}:locale.startsWith('es')?{title:'Órdenes TEST · Dirección ejecutiva',hint:'Análisis textual experimental. Una orden por día UTC. Coste y consumo total no verificados.',send:'Enviar orden',refresh:'Actualizar órdenes',empty:'Sin órdenes enviadas.',wait:'Enviando…',error:'No se pudo completar',ready:'ÓRDENES TEST DISPONIBLES',unavailable:'ÓRDENES TEST NO DISPONIBLES',placeholder:'Describe la tarea de análisis'}:{title:'TEST orders · Executive direction',hint:'Experimental text analysis. One order per UTC day. Total cost and usage unverified.',send:'Send order',refresh:'Refresh orders',empty:'No submitted orders.',wait:'Sending…',error:'Request unsuccessful',ready:'TEST ORDERS AVAILABLE',unavailable:'TEST ORDERS UNAVAILABLE',placeholder:'Describe the analysis task'}
  type Order=OrderView
  type Plan={request_id:string;prompt:string;created_at:string;authorization?:{mode:string;approved_by?:string}|null;readiness?:{task_key:string;state:string}[]|null;plan:{version:string;mode:string;status:string;execution_authorized:false;tasks:{task_key:string;department_id:number;agent_key:string;catalog_state:string;depends_on:string[];profile?:{key:string;revision:number}|null;status:string}[]}}
@@ -247,6 +250,7 @@ export function HiveConsole(){
    <button type="button" aria-current={tab==='overview'?'page':undefined} onClick={()=>setTab('overview')}>{tr.overview}</button>
    <button type="button" aria-current={tab==='chat'?'page':undefined} onClick={()=>setTab('chat')}>{tr.chat}</button>
    <button type="button" aria-current={tab==='departments'?'page':undefined} onClick={()=>setTab('departments')}>{tr.departments}</button>
+   <button type="button" aria-current={tab==='company'?'page':undefined} onClick={()=>setTab('company')}>{co.tab}</button>
   </nav>
   {tab==='overview'&&<div className="ugo-hive-stack"><div className="ugo-hive-cards">
    <article><small>{tr.router}</small><strong>{tr.prepared}</strong><p>{tr.routerInfo}</p></article>
@@ -378,5 +382,42 @@ export function HiveConsole(){
     <small>{department.focus}</small>
    </article>)}</div>
   </section>}
+  {tab==='company'&&(()=>{
+   // Vista derivada de la instantánea real que ya se leyó; sin dato, todo queda UNKNOWN.
+   const company=buildCompanyView({snapshot:live,pendingAuthorizations:plans.filter(plan=>(plan.authorization?.mode??'PENDING')!=='APPROVED').length})
+   return <section className="ugo-hive-panel ugo-hive-company" data-source={company.source}>
+   <h2>{co.title}</h2>
+   <p>{co.hint}</p>
+   <p className="ugo-hive-company-counts"><strong>{company.departmentsTotal}</strong> · <strong>{company.operative}</strong> · <strong>{company.withEvidence}</strong> <small>{co.counts}</small></p>
+   <h3>{co.orgTitle}</h3>
+   <p><small>{co.orgHint}</small></p>
+   <div className="ugo-hive-company-root" data-agent-state="HUMAN">{co.rootLabel}</div>
+   <h3>{co.departmentsTitle}</h3>
+   <div className="ugo-hive-company-grid">{company.departments.map(department=><article key={department.id} data-agent-state={department.agentState}>
+    <strong>D{department.id} · {department.name}</strong>
+    {department.independent?<span className="ugo-hive-company-badge">{co.independent}</span>:null}
+    <small>{department.agentKey}</small>
+    <small>{department.agentState==='OPERATIVE'?co.stateOperative:department.agentState==='REGISTERED'?co.stateRegistered:department.agentState==='MISSING'?co.stateMissing:co.stateUnknown} · {co.stateSource}: {department.stateSource==='SNAPSHOT'?co.sourceSnapshot:co.sourceNoData}</small>
+    <small>{co.profileLabel}: {department.profile?department.profile.key+'@'+(department.profile.revision??'—'):co.noProfile}</small>
+    <small>{co.evidenceLabel}: {department.hasEvidence?String(department.succeededJobs):co.noEvidence}</small>
+   </article>)}</div>
+   <h3>{co.chainTitle}</h3>
+   <p><small>{co.chainHint}</small></p>
+   <ol className="ugo-hive-company-chain">{company.steps.map(step=><li key={step.key} data-step-kind={step.kind}>
+    <strong>{step.key}</strong> · {step.label}
+    <small>{step.kind==='HUMAN_GATE'?co.stepHuman:co.stepAgent} · {step.dependsOn.length?step.dependsOn.join(' → '):'—'}</small>
+    {step.kind==='HUMAN_GATE'?<small className="ugo-hive-company-awaiting">{co.awaitingHuman}</small>:null}
+    {step.blockingReason?<small className="ugo-hive-company-blocked">{step.blockingReason}</small>:null}
+   </li>)}</ol>
+   <h3>{co.blockingTitle}</h3>
+   {company.blocking.length?<ul className="ugo-hive-company-blockers">{company.blocking.map((item,index)=><li key={item.key+':'+item.reason+':'+index}>{item.key} · {item.reason}</li>)}</ul>:<p>{co.blockingNone}</p>}
+   <h3>{co.authorizationsTitle}</h3>
+   <p>{company.pendingAuthorizations>0?String(company.pendingAuthorizations):co.authorizationsNone}</p>
+   <h3>{co.costsTitle}</h3>
+   <p>{company.costs.state==='KNOWN'?co.costsKnown+': '+String(company.costs.spent)+' '+(company.costs.currency??''):company.costs.state==='PARTIAL'?co.costsPartial:co.costsUnknown}</p>
+   <p><strong>{co.gateTitle}</strong> {company.planExecutionAuthorized?co.gateOn:co.gateOff}</p>
+   <p><small>{co.summary}</small></p>
+   </section>
+  })()}
  </div>
 }

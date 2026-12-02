@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 const FILES = {
   chat: 'src/mvp/hiveChatCopy.ts',
   plan: 'src/mvp/hivePlanCopy.ts',
+  company: 'src/mvp/companyCopy.ts',
 }
 
 /** Extrae `const <name> ... = { ... }` con llaves balanceadas y lo evalúa como literal JS. */

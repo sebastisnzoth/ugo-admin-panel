@@ -90,6 +90,15 @@ const PAIRS = [
   ['pestaña activa', '.ugo-hive-tabs button', '.ugo-hive-tabs button[aria-current=page]', 3],
   ['tarjeta · valor', '.ugo-hive-cards strong', '.ugo-hive-cards article', 4.5],
   ['historial · etiqueta', '.ugo-hive-plan-job-label', '.ugo-hive-plan-job-label', 4.5],
+  ['empresa · tarjeta', '.ugo-hive-company-grid article', '.ugo-hive-company-grid article', 4.5],
+  ['empresa · nombre', '.ugo-hive-company-grid strong', '.ugo-hive-company-grid article', 4.5],
+  ['empresa · raíz humana', '.ugo-hive-company-root', '.ugo-hive-company-root', 4.5],
+  // La cadena y los bloqueos no pintan fondo propio: se leen sobre el panel.
+  ['empresa · cadena', '.ugo-hive-company-chain', '.ugo-hive-panel', 4.5],
+  ['empresa · cadena (detalle)', '.ugo-hive-company-chain small', '.ugo-hive-panel', 4.5],
+  ['empresa · bloqueo', '.ugo-hive-company-blocked', '.ugo-hive-company-grid article', 4.5],
+  ['empresa · bloqueos', '.ugo-hive-company-blockers', '.ugo-hive-panel', 4.5],
+  ['empresa · espere humano', '.ugo-hive-company-awaiting', '.ugo-hive-panel', 4.5],
   ['evidencia de transporte', '.ugo-hive-transport-evidence', '.ugo-hive-transport-evidence', 4.5],
   ['evidencia · detalle', '.ugo-hive .ugo-hive-transport-evidence small', '.ugo-hive-transport-evidence', 4.5],
 ]
