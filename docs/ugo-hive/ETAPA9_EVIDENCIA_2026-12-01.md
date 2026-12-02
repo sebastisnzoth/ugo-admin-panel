@@ -198,7 +198,24 @@ ausencia de dependencias nuevas, no en una ejecución en ese equipo.
 
 ## 4 · Despliegue
 
-Un único despliegue por servicio TEST, después de las verificaciones de la sección 1: el commit de
-este documento es el que se despliega en Vercel TEST. **No** se despliega a PROD, **no** se fusiona
-`main` y **no** se cambia ninguna cuota. El resultado del despliegue (identificador, estado y URL)
-se registra en el informe del bloque; si no está verificado, se informa como no verificado.
+Un único despliegue por servicio TEST, **después** de las verificaciones de la sección 1 y del CI
+en verde. **No** se despliega a PROD, **no** se fusiona `main` y **no** se cambia ninguna cuota.
+
+| Dato | Valor |
+| --- | --- |
+| Commit desplegado | `5af3f0a2c645abe50de5c7d89f1bd4deec420856` |
+| Despliegue Vercel TEST | `dpl_Zjskj4WGLQvUJL8szpz8LnmESyjJ` |
+| Estado | **READY** (40.4 s, `buildSkipped: false`) |
+| URL | `ugo-admin-panel-public-dev-test-jwtngnie6.vercel.app` |
+| Alias asignado | `ugo-admin-panel-public-dev-test-sebastisnzoths-projects.vercel.app` |
+| Proyecto / equipo | `prj_rFKF8tKIGT8GnreikafN9TLuTPPO` / `team_4AqtaRDo0GkMfD6Y1cj7mYA0` |
+| CI del mismo commit | **success** (run `46783467972`) |
+
+Evidencia adicional de la parte 2: el entorno de construcción de ese despliegue sólo recibió
+`VITE_HIVE_CONSOLE_API`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `SUPABASE_URL` /
+`SUPABASE_ANON_KEY` — **ninguna clave de servicio**. No cambia la conclusión: la advertencia era
+un mensaje de guarda, no una fuga.
+
+**Render HIVE TEST (`srv-dc699qajnfac73e37uj0`): PENDIENTE / no verificado.** Desde este entorno
+el servicio no responde (`HTTP:000`) y no hay credenciales de Render para comprobarlo por API; no
+se declara desplegado ni sano.
