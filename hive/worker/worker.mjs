@@ -22,6 +22,7 @@ import { inspect, sentinelSummary } from './sentinel.mjs'
 import { verdict as judgeVerdict } from './judge.mjs'
 import { existsSync } from 'node:fs'
 import { planExecution, executionEvidence, parsePlanJobKey } from './delegation.mjs'
+import { verifySpecialistIdentity } from './specialist-identity.mjs'
 
 const startedAt = new Date().toISOString()
 
@@ -244,7 +245,15 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
     }
 
     const latencyMs = clock() - t0
-    const judged = judgeVerdict({ result, job, config, latencyMs, budget: quota(config.provider) })
+    // Identidad del especialista: se interpreta la evidencia del transporte (spawn_teammate /
+    // wait_agent) contra el trabajo real. Sin evidencia no se acredita; si contradice, se rechaza.
+    const identity = verifySpecialistIdentity({
+      job,
+      task: planContext.task,
+      profile: planContext.profile,
+      source: result,
+    })
+    const judged = judgeVerdict({ result, job, config, latencyMs, budget: quota(config.provider), identity })
     const effectKey = `job:${job.idempotency_key}:complete`
 
     if (judged.verdict !== 'PASS') {
@@ -263,7 +272,14 @@ export function createWorker({ config, client, fetchImpl = fetch, logger = log, 
         // Evidencia de delegación: sin esto, un trabajo de plan sería indistinguible de una
         // respuesta suelta y Judge no podría acreditar que hubo especialista.
         delegation: planned.kind === 'DELEGATED'
-          ? executionEvidence({ planExecution: planned, job, resultText: result.text, task: planContext.task, profile: planContext.profile })
+          ? executionEvidence({
+            planExecution: planned,
+            job,
+            resultText: result.text,
+            task: planContext.task,
+            profile: planContext.profile,
+            identity,
+          })
           : planned.evidence,
       }), effect: effectKey })
     // El servidor tiene la última palabra: si el lease se perdió, `ok=false` y NO se cuenta

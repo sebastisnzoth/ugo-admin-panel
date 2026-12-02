@@ -407,6 +407,15 @@ test('un trabajo de plan delega con contexto departamental y persiste evidencia 
     return JSON.parse(server.psql(`select hive.console_dispatch_plan_task('${userId}'::uuid, '${request}'::uuid, 'T1')`))
   }
 
+  // Evidencia REAL del transporte: el proveedor devuelve lo que devolvería Harness al abrir y
+  // esperar al especialista. Sin esto, la delegación es coherente pero NO verificada.
+  mock.setExtra({ transport: {
+    spawn_teammate: { tool: 'spawn_teammate', spawn_id: 'spawn-d1-001', session_id: 'sess-d1-001',
+      agent_id: agentKey, department_id: department, profile: { key: profileKey, revision: 2 } },
+    wait_agent: { tool: 'wait_agent', spawn_id: 'spawn-d1-001', session_id: 'sess-d1-001',
+      agent_id: agentKey, department_id: department, status: 'COMPLETED' },
+  } })
+
   const jobId = dispatch(requestId).job_id
   const history = []
   const worker = createWorker({ config: config(), client, logger: (...args) => history.push(args) })
@@ -434,6 +443,14 @@ test('un trabajo de plan delega con contexto departamental y persiste evidencia 
   assert.equal(stored.delegation.job_id, jobId)
   assert.deepEqual(stored.delegation.context_records, [{ key: profileKey, revision: 2 }])
   assert.equal(stored.delegation.version, 'stage8-dispatch-v2')
+  // Identidad acreditada por el transporte y expuesta por separado del éxito técnico.
+  assert.equal(stored.delegation.identity.status, 'VERIFIED')
+  assert.equal(stored.delegation.identity.spawn_id, 'spawn-d1-001')
+  assert.equal(stored.judge.identity.status, 'VERIFIED')
+  assert.deepEqual(stored.judge.identity.problems, [])
+  // Las tres dimensiones son distintas y no se deducen entre sí.
+  assert.equal(stored.judge.technical.status, 'PASS')
+  assert.equal(stored.judge.functional.status, 'PENDING_INDEPENDENT_REVIEW')
 
   // 3 · Sin perfil para el departamento el contexto no existe, no se delega y NO se consume
   //     inferencia. Se guardan y se restauran las filas sembradas.
@@ -456,6 +473,22 @@ test('un trabajo de plan delega con contexto departamental y persiste evidencia 
   }
   assert.ok(Number(server.psql(`select count(*) from hive.knowledge_revision where department_id = ${department} and kind = 'PROFILE'`)) >= 1,
     'los perfiles sembrados deben quedar restaurados')
+
+  // 4 · El mismo plan SIN evidencia de transporte: el trabajo puede terminar bien (éxito
+  //     técnico) pero la delegación NO se da por verificada. Coincidir identificadores no basta.
+  mock.setExtra({})
+  const requestNoTransport = '7b1c9d20-0000-4000-8000-000000000003'
+  const dispatchedNoTransport = dispatch(requestNoTransport)
+  const withoutTransport = await worker.runOnce()
+  assert.equal(withoutTransport.action, 'DONE', JSON.stringify(withoutTransport))
+  const storedNoTransport = JSON.parse(server.psql(`select result::text from hive.jobs where id = '${dispatchedNoTransport.job_id}'`))
+  assert.equal(storedNoTransport.delegation.delegation_verified, false)
+  assert.equal(storedNoTransport.delegation.identity.status, 'NOT_EVIDENCED')
+  assert.ok(storedNoTransport.delegation.problems.includes('IDENTITY_EVIDENCE_MISSING'))
+  assert.equal(storedNoTransport.judge.identity.status, 'NOT_EVIDENCED')
+  assert.equal(storedNoTransport.judge.technical.status, 'PASS')
+  mock.setExtra({})
+  assert.equal(await jobState(dispatchedNoTransport.job_id), 'SUCCEEDED/DONE')
   server.psql(`insert into hive.settings(key, value) values ('plan_execution_authorized', 'false'::jsonb)
     on conflict (key) do update set value = 'false'::jsonb`)
 })

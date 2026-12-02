@@ -155,6 +155,7 @@ const adapters = {
         usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
         // El servidor de pruebas declara el coste; si no lo hace, queda UNVERIFIED.
         cost: classifyCost(body.cost, 'mock.cost'),
+        transport: transportEvidence(body),
       }
     },
   },
@@ -181,6 +182,7 @@ const adapters = {
         usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
         // OpenRouter sólo devuelve `usage.cost` si se pide; sin ese dato no se afirma 0.
         cost: classifyCost(body.usage?.cost ?? body.cost, 'openrouter.usage.cost'),
+        transport: transportEvidence(body),
       }
     },
   },
@@ -198,6 +200,7 @@ const adapters = {
         provider: 'openclaw',
         usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
         cost: classifyCost(body.cost ?? body.usage?.cost, 'openclaw.cost'),
+        transport: transportEvidence(body),
       }
     },
   },
@@ -248,6 +251,7 @@ const adapters = {
         shape,
         usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
         cost: classifyCost(body.cost ?? body.usage?.cost, 'local.cost'),
+        transport: transportEvidence(body),
         upstream,
         egress_blocked: guarded.blocked.length,
       }
@@ -304,11 +308,29 @@ const adapters = {
         shape,
         usage: { prompt_tokens: Number(body.usage?.prompt_tokens ?? 0), completion_tokens: Number(body.usage?.completion_tokens ?? 0) },
         cost: classifyCost(body.cost ?? body.usage?.cost, 'local.cost'),
+        transport: transportEvidence(body),
         upstream,
         egress_blocked: guarded.blocked.length,
       }
     },
   },
+}
+
+/**
+ * Campos de evidencia del transporte que el proveedor devuelva (identidad del especialista).
+ * Se copian tal cual y sólo si existen: sin evidencia queda null y el Judge lo dirá.
+ */
+export function transportEvidence(body) {
+  if (!body || typeof body !== 'object') return null
+  // Se devuelve el contenedor tal cual lo mandó el proveedor: reinterpretarlo acá sería
+  // inventar una forma que el transporte no declaró.
+  for (const key of ['transport', 'teammates', 'harness', 'meta', 'metadata']) {
+    if (body[key] != null) return body[key]
+  }
+  for (const key of ['tool_calls', 'toolCalls']) {
+    if (Array.isArray(body[key])) return { tool_calls: body[key] }
+  }
+  return null
 }
 
 export function resolveProvider(name) {

@@ -43,7 +43,7 @@ export const HIVE_CLIENT_ALLOWLIST = Object.freeze([
   // Renderizador de las respuestas de Hugo: parser propio y nodos de React. Sin red, sin
   // HTML interpretado y sin almacenamiento; sólo transforma texto que ya llegó por la API.
   'src/mvp/hiveMarkdown.ts',
-  'src/mvp/HiveMarkdown.tsx',
+  'src/mvp/HiveMarkdownView.tsx',
 ])
 
 const RUNTIME_ROOTS = Object.freeze(['src', 'api'])

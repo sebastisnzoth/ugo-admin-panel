@@ -18,6 +18,7 @@ export type PlanCopy = {
   executionNotAuthorized: string
   dependencies: string
   profile: string
+  identityNote: string
   taskState: string
   agentState: string
   routerVersion: string
@@ -78,6 +79,7 @@ const pt: PlanCopy = {
   executionNotAuthorized: 'Execução não autorizada',
   dependencies: 'Dependências',
   profile: 'Perfil',
+  identityNote: 'Identidade e qualidade funcional se verificam separadamente: "concluído" não prova qualidade nem delegação verificada.',
   taskState: 'Estado da tarefa',
   agentState: 'Catálogo',
   routerVersion: 'Versão do roteador',
@@ -138,6 +140,7 @@ const es: PlanCopy = {
   executionNotAuthorized: 'Ejecución no autorizada',
   dependencies: 'Dependencias',
   profile: 'Perfil',
+  identityNote: 'Identidad y calidad funcional se verifican por separado: "completado" no prueba calidad ni delegación verificada.',
   taskState: 'Estado de la tarea',
   agentState: 'Catálogo',
   routerVersion: 'Versión del enrutador',
@@ -198,6 +201,7 @@ const en: PlanCopy = {
   executionNotAuthorized: 'Execution not authorized',
   dependencies: 'Dependencies',
   profile: 'Profile',
+  identityNote: 'Identity and functional quality are verified separately: "completed" proves neither quality nor a verified delegation.',
   taskState: 'Task state',
   agentState: 'Catalog',
   routerVersion: 'Router version',

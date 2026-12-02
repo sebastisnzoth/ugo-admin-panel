@@ -122,17 +122,40 @@ test('la evidencia de delegación exige coincidencia real de tarea, trabajo, age
   const task = plan().plan.tasks[0]
   const profile = profiles[0]
   const planned = planExecution({ job: job('D7'), plan: plan(), profiles })
+  // Identidad acreditada por el transporte: es la condición nueva de la etapa 9.
+  const identity = {
+    status: 'VERIFIED',
+    verified: true,
+    problems: [],
+    evidence: { version: 'stage9-identity-v1', status: 'VERIFIED', spawn_id: 'spawn-1', wait_id: 'wait-1', session_id: 'sess-1' },
+  }
   const good = executionEvidence({
     planExecution: planned,
     job: job('D7'),
     resultText: 'controles financieros propuestos',
     task,
     profile,
+    identity,
   })
   assert.equal(good.delegation_verified, true)
   assert.equal(good.job_id, 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
   assert.equal(good.department_id, 7)
   assert.deepEqual(good.problems, [])
+  assert.equal(good.identity.status, 'VERIFIED')
+  assert.equal(good.identity.spawn_id, 'spawn-1')
+
+  // Sin evidencia de identidad, los identificadores pueden coincidir y aun así NO se declara
+  // delegación verificada: coincidir no es haber delegado.
+  const noIdentity = executionEvidence({
+    planExecution: planned,
+    job: job('D7'),
+    resultText: 'controles financieros propuestos',
+    task,
+    profile,
+  })
+  assert.equal(noIdentity.delegation_verified, false)
+  assert.equal(noIdentity.identity.status, 'NOT_EVIDENCED')
+  assert.ok(noIdentity.problems.includes('IDENTITY_EVIDENCE_MISSING'))
 
   const wrongAgent = executionEvidence({
     planExecution: planned,

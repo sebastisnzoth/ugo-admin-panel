@@ -87,7 +87,7 @@ function OrderCard({order,chat}:{order:OrderView;chat:ChatCopy}){
    {evaluation.context_version?<div><span>{chat.contextVersion}</span> {evaluation.context_version}</div>:null}
    <div><span>{chat.specialistTokens}</span> {evaluation.specialist_tokens??chat.unknown}</div>
    {evaluation.delegation_verified===true?<div>{chat.delegationVerified}</div>:null}
-    {order.source==='plan'&&order.delegation?<div className="ugo-hive-transport-evidence"><strong>{chat.executionEvidence}</strong><div>{order.delegation.delegation_verified===true?chat.delegationVerified:chat.specialistIdentityPending}</div>{order.delegation.transport_trace?.map((event,i)=><div key={i}>{event.tool} · {event.completed?chat.transportCompleted:chat.unknown}{event.timed_out===true?' · TIMEOUT':''}</div>)}{order.delegation.session?<small>{order.delegation.session}</small>:null}</div>:null}
+    {order.source==='plan'&&order.delegation?<div className="ugo-hive-transport-evidence"><strong>{chat.executionEvidence}</strong><div>{order.delegation.delegation_verified===true?chat.delegationVerified:chat.specialistIdentityPending}</div>{order.delegation.transport_trace?.map((event,i)=><div key={i}>{event.tool} · {event.completed?chat.transportCompleted:chat.unknown}{event.timed_out===true?' · '+chat.transportTimedOut:''}</div>)}{order.delegation.session?<small>{order.delegation.session}</small>:null}</div>:null}
    {evaluation.quality_evidence?<div><span>{chat.qaControls}</span> {(controls??fallbackControls)}/3 · {chat.independentRequired}</div>:null}
    <div><span>{chat.leadTokens}</span> {evaluation.lead_tokens??'—'} · {chat.cache} {evaluation.cache_read_tokens??'—'}</div>
    <div><span>{chat.totalCost}</span> {evaluation.cost_usd==null?chat.unknown:'USD '+evaluation.cost_usd} · {evaluation.accounting_status??'—'}</div>
@@ -308,6 +308,7 @@ export function HiveConsole(){
         <div><span>{copy.profile}</span> {task.profile?task.profile.key+'@'+task.profile.revision:'—'}</div>
         <div><span>{copy.taskState}</span> {plan.readiness?.find(row=>row.task_key===task.task_key)?.state??task.status}</div>
        </li>)}</ol>
+      <p className="ugo-hive-plan-identity-note">{copy.identityNote}</p>
       <section className="ugo-hive-plan-gate-box">
        <h4>{copy.authorizeTitle}</h4>
        <p>{copy.authorizeHint}</p>
@@ -333,6 +334,9 @@ export function HiveConsole(){
           return <div key={task.task_key} className="ugo-hive-plan-readiness-row" data-state={ready??'UNKNOWN'}>
            <span>{task.task_key} · {task.agent_key}</span>
            <small>{label}</small>
+           {/* El despacho sigue RETENIDO por decisión de producto (`deployment_holds:['plan_dispatch']`).
+               El botón existe para que el estado sea legible, pero no se puede pulsar: deshabilitarlo
+               en el cliente es la segunda barrera, la primera es el 409 PLAN_DISPATCH_HELD del servidor. */}
            <button type="button" disabled={true} onClick={()=>void runPlanAction('dispatch',{request_id:plan.request_id,task_key:task.task_key})}>{copy.dispatch}</button>
           </div>
         })}

@@ -112,18 +112,25 @@ export function planExecution({ job, plan = null, profiles = [], dependencyResul
  * Evidencia posterior a la ejecución. `delegation_verified` sólo es true si la tarea, el
  * trabajo, el agente, el departamento y el perfil coinciden; un texto correcto no basta.
  */
-export function executionEvidence({ planExecution: planned, job, resultText, task, profile }) {
+export function executionEvidence({ planExecution: planned, job, resultText, task, profile, identity = null }) {
   const verified = verifyDelegation({
     task,
     job,
     result: { text: resultText, context: planned?.context ?? null },
     profile: profile ?? null,
   })
+  // `delegation_verified` ya no se conforma con que coincidan los identificadores del plan y
+  // del trabajo: exige además que la identidad del especialista esté acreditada por el
+  // transporte (spawn_teammate + wait_agent). Coincidir no es haber delegado.
+  const identityVerified = identity?.verified === true
+  const problems = [...verified.problems]
+  if (!identityVerified) problems.push(...(identity?.problems?.length ? identity.problems : ['IDENTITY_EVIDENCE_MISSING']))
   return {
     version: DISPATCH_VERSION,
     ...verified.evidence,
-    delegation_verified: verified.verified,
-    problems: verified.problems,
+    delegation_verified: verified.verified && identityVerified,
+    problems: [...new Set(problems)],
+    identity: identity?.evidence ?? { status: 'NOT_EVIDENCED', problems: ['IDENTITY_EVIDENCE_MISSING'] },
     context_records: planned?.evidence?.context_records ?? [],
   }
 }

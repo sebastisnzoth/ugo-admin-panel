@@ -51,7 +51,9 @@ test('snake_case no abre cursiva y una tabla necesita separador válido', () => 
 
 test('la consola usa el renderizador seguro y no inyecta HTML', () => {
   const consoleSource = fs.readFileSync('src/mvp/HiveConsole.tsx', 'utf8')
-  const renderer = fs.readFileSync('src/mvp/HiveMarkdown.tsx', 'utf8')
+  // El archivo real es HiveMarkdownView.tsx (en macOS no pueden coexistir nombres que sólo
+  // difieran en mayúsculas, así que el renombre es el canónico).
+  const renderer = fs.readFileSync('src/mvp/HiveMarkdownView.tsx', 'utf8')
   assert.match(consoleSource, /SafeMarkdown/)
   assert.match(consoleSource, /<SafeMarkdown text=\{order\.response\}/)
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML/)

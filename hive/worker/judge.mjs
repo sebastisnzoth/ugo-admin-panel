@@ -3,6 +3,13 @@
 // Determinista de verdad: reglas explícitas, sin modelo, sin azar, sin red. Un resultado
 // que no cumple se RECHAZA; el worker lo cierra como FAILED con `JUDGE_REJECTED` y el
 // motivo exacto, en vez de darlo por bueno.
+//
+// Tres cosas distintas, que antes se mezclaban en un solo PASS:
+//   · éxito técnico  -> el resultado cumple las reglas (esto es lo que devuelve `verdict`);
+//   · calidad funcional -> estado independiente en `hive.job_quality_review` (etapa 7);
+//   · identidad verificada -> `identity` (etapa 9): ¿el especialista del transporte es el del
+//     trabajo? Un trabajo puede ser técnicamente impecable y no tener identidad acreditada.
+// La evidencia persistida expone las tres por separado; nunca se deduce una de otra.
 
 import { MAX_COMPLETION_CHARS } from './providers.mjs'
 
@@ -16,7 +23,7 @@ export const JUDGE_RULES = {
   allowedProviders: ['mock', 'openrouter', 'openclaw', 'local'],
 }
 
-export function verdict({ result, job, config, latencyMs, budget }) {
+export function verdict({ result, job, config, latencyMs, budget, identity = null }) {
   const reasons = []
   const reject = (code, detail) => reasons.push({ code, detail })
 
@@ -60,7 +67,17 @@ export function verdict({ result, job, config, latencyMs, budget }) {
   // El presupuesto declarado por el servidor manda sobre lo que diga el proveedor.
   if (budget && budget.allow_new_secondary_tasks === false) reject('BUDGET_EXCEEDED', String(budget.level))
 
+  // Identidad del especialista: una contradicción (otra sesión, otro agente, otro departamento,
+  // otro perfil) es motivo de rechazo. La AUSENCIA de evidencia no se rechaza —el transporte
+  // real puede no exponerla todavía—, pero tampoco se publica como verificada.
+  const identityStatus = identity?.status ?? 'NOT_APPLICABLE'
+  if (identityStatus === 'MISMATCH') {
+    reject('IDENTITY_MISMATCH', (identity?.problems ?? []).join(',') || 'evidencia contradictoria')
+  }
+
   if (reasons.length > 0) {
+    // Un rechazo no publica evidencia de resultado: la evidencia describe un trabajo
+    // aceptado. Lo que motivó el rechazo ya está en `reasons` (incluido IDENTITY_MISMATCH).
     return { verdict: 'REJECT', code: 'JUDGE_REJECTED', reasons }
   }
   return {
@@ -78,6 +95,18 @@ export function verdict({ result, job, config, latencyMs, budget }) {
       cost: { state: cost.state, value: cost.value, source: cost.source },
       cost_usd: cost.state === 'VERIFIED_ZERO' ? 0 : cost.state === 'COST_NON_ZERO' ? cost.value : null,
       cost_policy: acceptedLocalCost ? 'TEST_USER_ACKNOWLEDGED' : 'VERIFIED_ZERO_REQUIRED',
+      // Separado del veredicto técnico a propósito: PASS técnico + identidad no evidenciada es
+      // un estado real y frecuente, y la consola tiene que poder mostrarlo tal cual.
+      technical: { status: 'PASS' },
+      functional: { status: 'PENDING_INDEPENDENT_REVIEW' },
+      identity: {
+        status: identityStatus,
+        problems: identity?.problems ?? [],
+        version: identity?.evidence?.version ?? null,
+        spawn_id: identity?.evidence?.spawn_id ?? null,
+        wait_id: identity?.evidence?.wait_id ?? null,
+        session_id: identity?.evidence?.session_id ?? null,
+      },
     },
   }
 }

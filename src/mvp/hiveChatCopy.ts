@@ -34,6 +34,7 @@ export type ChatCopy = {
   executionEvidence: string
   costKnown: string
   transportCompleted: string
+  transportTimedOut: string
   showHistory: string
   hideHistory: string
   jobFailed: string
@@ -72,6 +73,7 @@ const pt: ChatCopy = {
   executionEvidence: 'Evidência de execução',
   costKnown: 'Custo conhecido',
   transportCompleted: "Concluído",
+  transportTimedOut: "tempo esgotado",
   showHistory: "Mostrar histórico",
   hideHistory: "Ocultar histórico",
   jobFailed: "Falhou",
@@ -110,6 +112,7 @@ const es: ChatCopy = {
   executionEvidence: 'Evidencia de ejecución',
   costKnown: 'Coste conocido',
   transportCompleted: "Completado",
+  transportTimedOut: "tiempo agotado",
   showHistory: "Mostrar historial",
   hideHistory: "Ocultar historial",
   jobFailed: "Fallida",
@@ -148,6 +151,7 @@ const en: ChatCopy = {
   executionEvidence: 'Execution evidence',
   costKnown: 'Known cost',
   transportCompleted: "Completed",
+  transportTimedOut: "timed out",
   showHistory: "Show history",
   hideHistory: "Hide history",
   jobFailed: "Failed",

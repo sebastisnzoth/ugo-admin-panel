@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { createHiveConsoleApi, ALLOWED_ORIGINS, DEFAULT_ALLOWED_ORIGINS, parseAllowedOrigins, supabaseVerifier, AUTH_MODES } from '../../hive/console-api/server.mjs'
+import { createHiveConsoleApi, ALLOWED_ORIGINS, DEFAULT_ALLOWED_ORIGINS, parseAllowedOrigins, supabaseVerifier, AUTH_MODES, CODE_VERSION } from '../../hive/console-api/server.mjs'
 import { normalizeSnapshot, SnapshotError } from '../../hive/console-api/snapshot.mjs'
 
 const VALID = {
@@ -105,7 +105,7 @@ test('métodos, query strings, orígenes y rutas quedan acotados', async () => {
     assert.equal(healthBody.environment, 'TEST')
     // El endpoint se autoidentifica: es la única forma de reconciliar lo desplegado en Render
     // (vinculado a otra rama) con el commit probado, sin adivinar.
-    assert.equal(healthBody.code_version, 'stage8-console-v4')
+    assert.equal(healthBody.code_version, CODE_VERSION)
     for (const capability of ['snapshot', 'orders', 'plans', 'plan_authorization']) {
       assert.ok(healthBody.capabilities.includes(capability), capability)
     }

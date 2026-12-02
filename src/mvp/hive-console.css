@@ -41,6 +41,9 @@
 .ugo-hive-plan-tasks li{background:#12203a;border-radius:10px;padding:12px;display:grid;gap:4px;font-size:13px;color:#d7e3f4}
 .ugo-hive-plan-tasks li strong{color:#fff}
 .ugo-hive-plan-tasks li span{color:#9fb4d0;margin-right:6px}
+/* Etapa 9 · la nota separa tres cosas que el color no puede separar: éxito técnico, calidad
+   funcional y delegación verificada. Es texto, no estado: no promete nada. */
+.ugo-hive-plan-identity-note{margin:0;color:#c9d7ea;font-size:12px;line-height:1.5;border-left:3px solid #64748b;padding-left:10px}
 @media(max-width:600px){.ugo-hive-plan{padding:12px}.ugo-hive-order{padding:12px}}
 
 /* Autorización y despacho del plan: el estado se lee en texto, no en color. */

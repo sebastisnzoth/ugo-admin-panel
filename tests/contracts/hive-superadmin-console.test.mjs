@@ -53,8 +53,11 @@ test('Hive stage 8: autorizar y despachar se hace por la API autenticada, nunca 
  // El usuario jamás viaja en el cuerpo: lo pone el verificador del servidor.
  assert.doesNotMatch(consoleCode,/approved_by:\s*user[A-Za-z]*\s*\.\s*id/)
  assert.doesNotMatch(consoleCode,/requestPlanAction\([^)]*user_id/)
- // El botón de despacho está deshabilitado sin autorización y sin tarea READY.
- assert.match(consoleCode,/ready!=='READY'/)
+ // El botón de despacho sigue retenido: deshabilitado siempre, incluso con tarea READY y
+ // autorización concedida. La barrera definitiva es el 409 del servidor, no el cliente.
+ const dispatchButtons=consoleCode.split('\n').filter(line=>line.includes("runPlanAction('dispatch'"))
+ assert.ok(dispatchButtons.length>0,'falta el botón de despacho')
+ for(const line of dispatchButtons)assert.match(line,/disabled=\{true\}/,'el despacho sólo puede estar deshabilitado')
  assert.match(consoleCode,/plan\.authorization\?\.mode!=='EXECUTE_APPROVED'/)
  // Autorizar exige identificador y motivo; no hay ruta "autoaprobar".
  assert.match(consoleCode,/authorizer\.trim\(\)\.length<8/)
