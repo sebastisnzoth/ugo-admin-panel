@@ -170,7 +170,9 @@ test('verificador: el modo por defecto confirma identidad con la clave pública'
   })
   const verify = supabaseVerifier({ url: 'https://x.supabase.co', anonKey: 'anon-publica', fetchImpl })
   const identity = await verify('jwt-del-usuario')
-  assert.deepEqual(identity, { userId: 'u-abc', superadmin: true, active: true })
+  // `email` se devuelve para que el Super Admin pueda confirmar su propia identidad sin tokens;
+  // es opcional porque el JWT de Supabase no siempre lo trae.
+  assert.deepEqual(identity, { userId: 'u-abc', email: null, superadmin: true, active: true })
   assert.equal(calls.length, 2)
   for (const call of calls) {
     assert.equal(call.headers.apikey, 'anon-publica')
@@ -180,6 +182,17 @@ test('verificador: el modo por defecto confirma identidad con la clave pública'
   assert.equal(JSON.stringify(calls).includes('service'), false)
 })
 
+test('verificador: el email del JWT se propaga cuando existe', async () => {
+  const { fetchImpl } = recorder(url => {
+    if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ ...authUser, email: 'superadmin@ugo.local' }), { status: 200 })
+    return new Response(JSON.stringify([profileRow]), { status: 200 })
+  })
+  const verify = supabaseVerifier({ url: 'https://x.supabase.co', anonKey: 'anon-publica', fetchImpl })
+  const identity = await verify('jwt')
+  assert.equal(identity.email, 'superadmin@ugo.local')
+  assert.equal(identity.userId, 'u-abc')
+})
+
 test('verificador: modo allowlist no consulta ninguna tabla', async () => {
   const { calls, fetchImpl } = recorder(url => {
     if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify(authUser), { status: 200 })
@@ -187,7 +200,7 @@ test('verificador: modo allowlist no consulta ninguna tabla', async () => {
   })
   const verify = supabaseVerifier({ mode: 'allowlist', url: 'https://x.supabase.co', anonKey: 'anon-publica',
     superadminIds: ['U-ABC'], fetchImpl })
-  assert.deepEqual(await verify('jwt'), { userId: 'u-abc', superadmin: true, active: true })
+  assert.deepEqual(await verify('jwt'), { userId: 'u-abc', email: null, superadmin: true, active: true })
   assert.equal(calls.length, 1)
 
   const outsider = supabaseVerifier({ mode: 'allowlist', url: 'https://x.supabase.co', anonKey: 'anon-publica',

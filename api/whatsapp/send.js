@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { resolveServiceKey, serviceKeyMissingError } from '../src/server/serviceKey.js';
 
 const SUPABASE_URL='https://tmossnqfwfwjrtzwcbmm.supabase.co';
-const SERVICE_KEY=process.env.UGO_TEST_SUPABASE_SERVICE_KEY||process.env.SUPABASE_SERVICE_KEY||'';
 const WA_TOKEN=process.env.WHATSAPP_ACCESS_TOKEN||process.env.META_WHATSAPP_ACCESS_TOKEN||'';
 const WA_PHONE_ID=process.env.WHATSAPP_PHONE_NUMBER_ID||process.env.META_WHATSAPP_PHONE_NUMBER_ID||'';
 const WA_VERIFY_TOKEN=process.env.WHATSAPP_VERIFY_TOKEN||process.env.UGO_WHATSAPP_VERIFY_TOKEN||'';
@@ -19,7 +19,7 @@ const CATEGORY_KEYWORDS={
  plomeria:['plomero','plomeria','plomería','encanador','hidraulica','hidráulica','cano','torneira','vazamento']
 };
 
-function sbClient(){if(!SERVICE_KEY)throw Object.assign(new Error('UGO TEST service key no configurada'),{status:503});return createClient(SUPABASE_URL,SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
+function sbClient(){const{key}=resolveServiceKey();if(!key)throw serviceKeyMissingError();return createClient(SUPABASE_URL,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
 function cleanPhone(v=''){return String(v).replace(/\D/g,'')}
 function bearer(req){const raw=String(req.headers?.authorization||'');return raw.startsWith('Bearer ')?raw.slice(7).trim():''}
 function sameOrigin(req){try{const origin=String(req.headers?.origin||'');return Boolean(origin)&&new URL(origin).host===String(req.headers?.host||'')}catch{return false}}

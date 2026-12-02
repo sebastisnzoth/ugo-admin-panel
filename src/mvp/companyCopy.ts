@@ -68,6 +68,9 @@ export type CompanyCopy = {
   missionCensus: string
   missionCensusUnknown: string
   mutationsHeld: string
+  effectiveLabel: string
+  noEffective: string
+  titularEvidenceLabel: string
   missionPhase: string
   missionPhaseNames: Record<string, string>
   missionTaskAuth: string
@@ -144,6 +147,9 @@ const pt: CompanyCopy = {
   missionCensus: 'agentes operativos',
   missionCensusUnknown: 'censo desconhecido',
   mutationsHeld: 'autorizar, registrar evidência e decidir seguem reservados ao dono da base (a consola só lê) até validar a identidade do Super Admin',
+  effectiveLabel: 'Operativo agora',
+  noEffective: 'ninguém operativo',
+  titularEvidenceLabel: 'Evidência do titular',
   missionPhase: 'fase',
   missionPhaseNames: {
     PREPARED: 'preparada (aguardando autorização humana)',
@@ -243,6 +249,9 @@ const es: CompanyCopy = {
   missionCensus: 'agentes operativos',
   missionCensusUnknown: 'censo desconocido',
   mutationsHeld: 'autorizar, registrar evidencia y decidir siguen reservados al dueño de la base (la consola sólo lee) hasta validar la identidad del Super Admin',
+  effectiveLabel: 'Operativo ahora',
+  noEffective: 'nadie operativo',
+  titularEvidenceLabel: 'Evidencia del titular',
   missionPhase: 'fase',
   missionPhaseNames: {
     PREPARED: 'preparada (esperando autorización humana)',
@@ -342,6 +351,9 @@ const en: CompanyCopy = {
   missionCensus: 'operative agents',
   missionCensusUnknown: 'census unknown',
   mutationsHeld: 'authorizing, recording evidence and deciding stay reserved to the database owner (the console only reads) until the Super Admin identity is validated',
+  effectiveLabel: 'Operative now',
+  noEffective: 'nobody operative',
+  titularEvidenceLabel: 'Titular evidence',
   missionPhase: 'phase',
   missionPhaseNames: {
     PREPARED: 'prepared (awaiting human authorization)',

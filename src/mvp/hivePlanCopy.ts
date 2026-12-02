@@ -66,6 +66,21 @@ export type PlanCopy = {
   activationPlanGate: string
   activationPlanGateOn: string
   activationPlanGateOff: string
+  activationTitular: string
+  activationTitularMissing: string
+  activationEffective: string
+  activationNoEffective: string
+  activationSpecialists: string
+  activationNoSpecialists: string
+  activationDeptEvidence: string
+  activationAgentEvidence: string
+  identityTitle: string
+  identityHint: string
+  identityUser: string
+  identityUnavailable: string
+  identityCopy: string
+  identityCopied: string
+  identityRegister: string
 }
 
 const pt: PlanCopy = {
@@ -127,6 +142,21 @@ const pt: PlanCopy = {
   activationPlanGate: 'Execução de planos',
   activationPlanGateOn: 'AUTORIZADA',
   activationPlanGateOff: 'DESATIVADA',
+  activationTitular: 'Titular (carta da empresa)',
+  activationTitularMissing: 'titular não registrado',
+  activationEffective: 'Operativo agora',
+  activationNoEffective: 'ninguém operativo',
+  activationSpecialists: 'Especialistas',
+  activationNoSpecialists: 'nenhum',
+  activationDeptEvidence: 'Evidência do departamento (histórica)',
+  activationAgentEvidence: 'Evidência do titular',
+  identityTitle: 'Operador autenticado',
+  identityHint: 'Identidade confirmada pelo servidor com o token desta sessão. Esta tela não exibe nem guarda tokens.',
+  identityUser: 'UUID do operador',
+  identityUnavailable: 'Identidade indisponível: a API não confirmou quem está nesta sessão.',
+  identityCopy: 'Copiar UUID',
+  identityCopied: 'Copiado',
+  identityRegister: 'Para registrar este operador no Neon TEST (só o dono da base executa):',
 }
 
 const es: PlanCopy = {
@@ -188,6 +218,21 @@ const es: PlanCopy = {
   activationPlanGate: 'Ejecución de planes',
   activationPlanGateOn: 'AUTORIZADA',
   activationPlanGateOff: 'DESACTIVADA',
+  activationTitular: 'Titular (carta de la empresa)',
+  activationTitularMissing: 'titular no registrado',
+  activationEffective: 'Operativo ahora',
+  activationNoEffective: 'nadie operativo',
+  activationSpecialists: 'Especialistas',
+  activationNoSpecialists: 'ninguno',
+  activationDeptEvidence: 'Evidencia del departamento (histórica)',
+  activationAgentEvidence: 'Evidencia del titular',
+  identityTitle: 'Operador autenticado',
+  identityHint: 'Identidad confirmada por el servidor con el token de esta sesión. Esta pantalla no muestra ni guarda tokens.',
+  identityUser: 'UUID del operador',
+  identityUnavailable: 'Identidad no disponible: la API no confirmó quién está en esta sesión.',
+  identityCopy: 'Copiar UUID',
+  identityCopied: 'Copiado',
+  identityRegister: 'Para registrar este operador en Neon TEST (sólo lo ejecuta el dueño de la base):',
 }
 
 const en: PlanCopy = {
@@ -249,6 +294,21 @@ const en: PlanCopy = {
   activationPlanGate: 'Plan execution',
   activationPlanGateOn: 'AUTHORIZED',
   activationPlanGateOff: 'DISABLED',
+  activationTitular: 'Titular (company charter)',
+  activationTitularMissing: 'titular not registered',
+  activationEffective: 'Operative now',
+  activationNoEffective: 'nobody operative',
+  activationSpecialists: 'Specialists',
+  activationNoSpecialists: 'none',
+  activationDeptEvidence: 'Department evidence (historical)',
+  activationAgentEvidence: 'Titular evidence',
+  identityTitle: 'Authenticated operator',
+  identityHint: 'Identity confirmed by the server with this session token. This screen neither shows nor stores tokens.',
+  identityUser: 'Operator UUID',
+  identityUnavailable: 'Identity unavailable: the API did not confirm who is in this session.',
+  identityCopy: 'Copy UUID',
+  identityCopied: 'Copied',
+  identityRegister: 'To register this operator in Neon TEST (only the database owner runs it):',
 }
 
 export const PLAN_COPY: { 'pt-BR': PlanCopy; es: PlanCopy; en: PlanCopy } = { 'pt-BR': pt, es, en }

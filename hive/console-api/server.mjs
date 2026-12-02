@@ -77,7 +77,7 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
   // migración 12 y el rol de lectura puede ejecutar la función. Anunciarla sin tenerla sería
   // mentir en el único endpoint que existe para reconciliar lo desplegado.
   const capabilities = Object.freeze([
-    'snapshot', 'orders', 'plans', 'plan_authorization',
+    'snapshot', 'orders', 'plans', 'plan_authorization', 'identity',
     ...(missions ? ['company_missions'] : []),
   ])
 
@@ -124,6 +124,10 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     // Etapa 12 · misiones de empresa persistidas. GET lista (acotada al usuario del token) y
     // POST lee UNA misión por su request_id: el endpoint no acepta query strings, así que el
     // identificador viaja en el cuerpo validado, nunca en la URL.
+    // Identidad del operador: el servidor ya validó el token, así que puede decir con certeza
+    // QUIÉN está en la sesión. Devuelve el UUID que hace falta para registrar al operador en
+    // Neon; no devuelve el token, ni la clave, ni nada del perfil interno.
+    const meRoute = url.pathname === '/api/hive/me'
     const missionsListRoute = missions?.list && url.pathname === '/api/hive/company/missions'
     const missionRoute = missions?.read && url.pathname === '/api/hive/company/mission'
     const planAction = authorizeRoute || revokeRoute || dispatchRoute
@@ -142,7 +146,7 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
       })
     }
     if (url.search) return reply(req, res, 400, { code: 'QUERY_NOT_ALLOWED' })
-    if (url.pathname !== '/api/hive/snapshot' && !orderRoute && !planRoute && !planAction && !missionsListRoute && !missionRoute) {
+    if (url.pathname !== '/api/hive/snapshot' && !meRoute && !orderRoute && !planRoute && !planAction && !missionsListRoute && !missionRoute) {
       return reply(req, res, 404, { code: 'NOT_FOUND' })
     }
 
@@ -160,6 +164,22 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
     if (identity.active !== true) return reply(req, res, 403, { code: 'USER_INACTIVE' })
     if (identity.superadmin !== true) return reply(req, res, 403, { code: 'SUPERADMIN_REQUIRED' })
     if (rateLimited(identity.userId)) return reply(req, res, 429, { code: 'RATE_LIMITED' })
+
+    if (meRoute) {
+      return reply(req, res, 200, {
+        environment: 'TEST',
+        operator: {
+          user_id: identity.userId,
+          role: 'SUPER_ADMIN',
+          active: true,
+          // El correo se devuelve sólo si el verificador lo obtuvo del propio usuario.
+          email: typeof identity.email === 'string' ? identity.email : null,
+        },
+        verified_by: 'SERVER_JWT',
+        capabilities: capabilities,
+        deployment_holds: CODE_HOLDS,
+      })
+    }
 
     if (missionsListRoute || missionRoute) {
       try {
@@ -262,7 +282,7 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
  */
 // Generación del código de la consola. Se sube a mano cuando cambian las rutas: sirve para
 // reconciliar lo desplegado con el commit probado sin adivinar (GET /healthz).
-export const CODE_VERSION = 'stage15-console-v1'
+export const CODE_VERSION = 'stage15-console-v2'
 // Lo que ESTE despliegue puede hacer de verdad. `plan_dispatch` no está: el despacho de planes
 // sigue retenido en la base (EXECUTE revocado) hasta que el worker real, la revalidación de
 // autorización y el contexto ligado al lease estén verificados. Anunciarlo sería mentir en el
@@ -300,7 +320,7 @@ export function supabaseVerifier({
 
     // 2a · lista blanca decidida en el servidor: sin tocar tablas ni usar claves privadas.
     if (mode === 'allowlist') {
-      return { userId: user.id, superadmin: active && allowed.has(String(user.id).toLowerCase()), active }
+      return { userId: user.id, superadmin: active && allowed.has(String(user.id).toLowerCase()), active, email: user.email ?? null }
     }
 
     // 2b · perfil. En modo `user` la consulta viaja con el token del usuario (RLS); en modo
@@ -319,6 +339,7 @@ export function supabaseVerifier({
       userId: user.id,
       superadmin: profile?.activo === true && String(profile?.tipo).toLowerCase() === 'superadmin',
       active: profile?.activo === true && active,
+      email: typeof user.email === 'string' ? user.email : null,
     }
   }
 }

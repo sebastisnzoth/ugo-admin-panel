@@ -67,7 +67,13 @@ export type CompanyDepartmentView = CompanyDepartment & {
   operative: number | null
   registered: number | null
   disabled: number | null
+  /** Trabajos del DEPARTAMENTO (histórico, incluye especialistas). */
   succeededJobs: number | null
+  /** Trabajos del TITULAR, sólo suyos. */
+  agentSucceededJobs: number | null
+  /** Quién está operativo ahora, si no es el titular. `null` = nadie operativo. */
+  effectiveAgent: string | null
+  specialists: { agent_key: string; state: string }[]
   hasEvidence: boolean
 }
 
@@ -105,7 +111,14 @@ export type CompanyView = {
 /** Forma mínima de la instantánea que consume esta vista (ya normalizada por hiveConsoleApi). */
 export type CompanySnapshotInput = {
   departments?: { id: number | null; agents_total: number; operative: number; registered: number; disabled: number }[]
-  activation?: { department_id: number | null; agent_key: string | null; agent_state: string; profile: { key: string; revision: number | null } | null; succeeded_jobs: number }[]
+  activation?: {
+    department_id: number | null; agent_key: string | null; agent_state: string
+    profile: { key: string; revision: number | null } | null
+    succeeded_jobs: number
+    agent_succeeded_jobs?: number
+    effective_agent_key?: string | null
+    specialists?: { agent_key: string; state: string }[]
+  }[]
   plan_execution_authorized?: boolean
   emergency?: { stop: boolean }
 } | null
@@ -142,6 +155,9 @@ export function buildCompanyView(input: {
       registered: counts ? counts.registered : null,
       disabled: counts ? counts.disabled : null,
       succeededJobs: row ? row.succeeded_jobs : null,
+      agentSucceededJobs: row ? (row.agent_succeeded_jobs ?? null) : null,
+      effectiveAgent: row?.effective_agent_key ?? null,
+      specialists: row?.specialists ?? [],
       hasEvidence: Boolean(row && row.succeeded_jobs > 0),
     }
   })

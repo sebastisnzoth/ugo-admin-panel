@@ -3,9 +3,9 @@
 // Legacy AI proxying was retired: Hugo now uses the canonical TEST path.
 
 import { createClient } from '@supabase/supabase-js';
+import { logServiceKeyState, resolveServiceKey, serviceKeyMissingError } from '../src/server/serviceKey.js';
 
 const OFFICIAL_URL = 'https://tmossnqfwfwjrtzwcbmm.supabase.co';
-const SERVICE_KEY = process.env.UGO_TEST_SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 
 function bearer(req) {
   const raw = String(req.headers?.authorization || '');
@@ -13,10 +13,18 @@ function bearer(req) {
 }
 
 async function adminCreateUser(req, res) {
-  if (!SERVICE_KEY) return res.status(503).json({ error: 'UGO TEST service key no configurada.' });
+  // Orden deliberado: primero identidad, después configuración. Un anónimo nunca debe recibir un
+  // aviso sobre variables de entorno (era el origen del "service key no configurada" en el panel).
   const token = bearer(req);
   if (!token) return res.status(401).json({ error: 'Sesión Admin requerida.' });
-  const admin = createClient(OFFICIAL_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { key: serviceKeyValue, source } = resolveServiceKey();
+  if (!serviceKeyValue) {
+    logServiceKeyState('api/proxy admin_create_user');
+    const missing = serviceKeyMissingError();
+    return res.status(503).json({ error: missing.message, code: missing.code });
+  }
+  console.info(`[ugo] api/proxy admin_create_user: service key desde ${source}`);
+  const admin = createClient(OFFICIAL_URL, serviceKeyValue, { auth: { persistSession: false, autoRefreshToken: false } });
   let createdUserId = null;
   try {
     const { data: authData, error: authError } = await admin.auth.getUser(token);

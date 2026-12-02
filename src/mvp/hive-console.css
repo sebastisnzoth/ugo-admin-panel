@@ -161,3 +161,91 @@
 .ugo-hive-company-mission-tasks li[data-task-state='LEASED'],.ugo-hive-company-mission-tasks li[data-task-state='RUNNING'],.ugo-hive-company-mission-tasks li[data-task-state='QUEUED']{color:#d8b060}
 .ugo-hive-company-mission-tasks li[data-task-state='NOT_DISPATCHED']{color:#9aa0a6}
 @media (max-width:720px){.ugo-hive-company-missions{grid-template-columns:1fr}}
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────
+   ISLA VISUAL DE HIVE · etapa 15, corrección UI/UX
+   ─────────────────────────────────────────────────────────────────────────────────────────
+   El tema global del panel aplica reglas con `!important` a CUALQUIER `section`/`article` y a
+   `h1/h2/h3` dentro de `.ugo-admin2`, con los tokens del tema claro (superficie blanca, texto
+   oscuro). La consola vive dentro de `.ugo-admin2`, así que esas reglas ganaban por especificidad
+   y producían exactamente lo que se reportó: el título de Hive casi invisible (texto oscuro sobre
+   fondo oscuro, 1.07:1) y tarjetas blancas con texto claro encima.
+   En vez de tocar el tema de otras pantallas, Hive declara aquí su propia superficie con
+   `.ugo-hive.ugo-hive` (0,2,0) + `!important`, que gana a `.ugo-admin2 section` (0,1,1) y a
+   `.ugo-admin2-main h1` (0,1,1) sin depender del orden de carga ni del tema del sistema.
+   Auditoría reproducible: `node scripts/hive/hive-cascade-audit.mjs` (lee el CSS construido).
+   ───────────────────────────────────────────────────────────────────────────────────────── */
+.ugo-hive.ugo-hive{background:#0f192a!important;color:#edf3ff!important;color-scheme:dark}
+.ugo-hive.ugo-hive h1,.ugo-hive.ugo-hive h2,.ugo-hive.ugo-hive h3,.ugo-hive.ugo-hive h4,
+.ugo-hive.ugo-hive h5,.ugo-hive.ugo-hive h6{color:#f2f6ff!important}
+.ugo-hive.ugo-hive .ugo-hive-header h1{color:#f7faff!important}
+.ugo-hive.ugo-hive .ugo-hive-panel{background:#101d31!important;border-color:#34435a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-plan{background:#101d2f!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-chat-empty{background:#101d31!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-cards article{background:#101d31!important;border-color:#34435a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-agents article{background:#1b2a41!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-order{background:#16243a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-plan-card{background:#182740!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-activation-grid article{background:#16243a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-company-grid article{background:#16243a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-reassessment{background:#1b2740!important;box-shadow:none!important}
+.ugo-hive.ugo-hive .ugo-hive-order-response{background:#101d2f!important}
+.ugo-hive.ugo-hive .ugo-hive-transport-evidence{background:#101d2f!important}
+.ugo-hive.ugo-hive .ugo-hive-markdown th{background:#16243a!important;color:#f2f6ff!important;border-color:#3c4f6b!important}
+.ugo-hive.ugo-hive .ugo-hive-markdown td{border-color:#3c4f6b!important;color:#dbe6f6!important}
+.ugo-hive.ugo-hive .ugo-hive-company-missions article{background:#101d31!important;border-color:#34435a!important;box-shadow:none!important}
+/* Superficies sin fondo propio: se declaran transparentes para que no hereden el blanco ajeno. */
+.ugo-hive.ugo-hive .ugo-hive-activation,.ugo-hive.ugo-hive .ugo-hive-company,
+.ugo-hive.ugo-hive .ugo-hive-plan-gate-box,.ugo-hive.ugo-hive .ugo-hive-evaluation,
+.ugo-hive.ugo-hive .ugo-hive-plan-readiness,.ugo-hive.ugo-hive .ugo-hive-stack,
+.ugo-hive.ugo-hive .ugo-hive-company-missions{background:transparent!important;box-shadow:none!important}
+.ugo-hive.ugo-hive button,.ugo-hive.ugo-hive input,.ugo-hive.ugo-hive textarea{color:#eff5ff!important}
+.ugo-hive.ugo-hive .ugo-hive-identity{background:#101d31!important;border-color:#34435a!important;box-shadow:none!important}
+.ugo-hive.ugo-hive textarea,.ugo-hive.ugo-hive input{background:#1a2940!important;border-color:#50617a!important}
+.ugo-hive.ugo-hive textarea::placeholder,.ugo-hive.ugo-hive input::placeholder{color:#b9cbe4!important}
+.ugo-hive.ugo-hive .ugo-hive-tabs button[aria-current=page]{color:#ffffff!important}
+.ugo-hive.ugo-hive .ugo-hive-state{color:#ffd3a2!important}
+
+/* Identidad del operador: UUID confirmado por el servidor y el comando exacto de registro. */
+.ugo-hive-identity{display:grid;gap:10px;background:#101d31;border:1px solid #34435a;border-radius:14px;padding:14px 16px;margin:4px 0 6px;color:#dbe6f6;text-align:left;min-width:0}
+.ugo-hive-identity>div:first-child{display:grid;gap:2px}
+.ugo-hive-identity strong{color:#f2f6ff;font-size:14px}
+.ugo-hive-identity small{color:#b9cbe4;line-height:1.5}
+.ugo-hive-identity-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.ugo-hive-identity-row code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0b1524;border:1px solid #334155;border-radius:6px;padding:3px 8px;color:#e6eefb;overflow-wrap:anywhere}
+.ugo-hive-identity-mail{color:#b9cbe4;overflow-wrap:anywhere}
+.ugo-hive-identity button{cursor:pointer;border:1px solid #384765;background:#17253d;color:#eff5ff;border-radius:10px;padding:7px 12px;font-size:12px}
+.ugo-hive-identity-off{color:#fcd34d}
+.ugo-hive-identity-sql{display:grid;gap:5px;min-width:0}
+.ugo-hive-identity-sql code{display:block;padding:8px 10px;overflow-wrap:anywhere;line-height:1.45}
+@media(max-width:600px){.ugo-hive-identity{padding:10px}.ugo-hive-identity-row{font-size:12px}}
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────
+   DISTRIBUCIÓN · etapa 15
+   ─────────────────────────────────────────────────────────────────────────────────────────
+   Sólo geometría (nada de color, que vive en la isla de arriba). Objetivo: cabecera que no
+   empuja, pestañas que no se apilan en tres filas y tarjetas que se leen en una columna en móvil
+   sin desbordar. Todo verificable en `tests/hive/hive-console-isolation.test.mjs`.
+   ───────────────────────────────────────────────────────────────────────────────────────── */
+.ugo-hive-header{align-items:center}
+.ugo-hive-header>div{min-width:0;flex:1 1 320px}
+.ugo-hive-header h1{margin:0;overflow-wrap:anywhere}
+.ugo-hive-header p{margin:6px 0 0;max-width:70ch}
+.ugo-hive-state{white-space:nowrap}
+.ugo-hive-tabs{align-items:center;row-gap:8px}
+.ugo-hive-tabs button{flex:0 0 auto;min-height:40px}
+.ugo-hive-cards{align-content:start}
+.ugo-hive{padding-inline:clamp(14px,3vw,34px)}
+@media(max-width:720px){
+  .ugo-hive-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .ugo-hive-tabs button{min-height:44px}
+  .ugo-hive-header{gap:10px}
+  .ugo-hive-header>div{flex:1 1 100%}
+  .ugo-hive-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+}
+@media(max-width:430px){
+  .ugo-hive{padding-inline:10px}
+  .ugo-hive-cards{grid-template-columns:1fr}
+  .ugo-hive-identity-row{flex-direction:column;align-items:flex-start;gap:6px}
+  .ugo-hive-identity-row code{width:100%;word-break:break-all}
+}

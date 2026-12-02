@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react'
 import{supabase}from'../lib/supabase'
 import{useLocale}from'../i18n/locale'
 import{HIVE_CATALOG,HIVE_QUOTA_POLICY}from'./hiveCatalog'
-import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,type HiveSnapshot}from'./hiveConsoleApi'
+import{HIVE_CONSOLE_ENDPOINT,loadHiveSnapshot,loadHiveOperator,type HiveSnapshot,type HiveOperator}from'./hiveConsoleApi'
 import{planCopy,planStatusLabel}from'./hivePlanCopy'
 import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
 import{buildCompanyView}from'./companyCharter'
@@ -12,6 +12,9 @@ import{SafeMarkdown}from'./HiveMarkdownView'
 import'./hive-console.css'
 
 const STATUS_TIMEOUT_MS=8000
+// Sentencia de registro del operador. Es código, no copy: se arma fuera del árbol JSX para que no
+// se confunda con texto visible por traducir y para no interpolar a mano en medio del markup.
+const OPERATOR_REGISTRATION_SQL=(userId:string)=>`select hive.register_console_operator('${userId}'::uuid, '<seu-nome>', 'SUPER_ADMIN');`
 const translations={
  'pt-BR':{
  brand:'U.GO · SUPER ADMIN', liveTitle:'Dados reais da fila',liveOff:'Endpoint de produção não configurado neste ambiente.',liveUnavailable:'API de Hive indisponível ou sem permissão para esta sessão.',liveWait:'Consultando a API autenticada…',liveQueued:'Na fila',liveLeased:'Em execução',liveDone:'Concluídas',liveFailed:'Falhas',liveAgentsLabel:'Agentes',liveOperative:'Operativos',liveEmergency:'Parada de emergência',liveEmergencyOn:'ATIVA',liveEmergencyOff:'inativa',liveMonthly:'Cota mensal',liveUpdated:'Atualizado', deptRealTitle:'Departamentos e agentes (estado real)',deptRealHint:'Contagem por estado lida da API autenticada; nenhum agente é declarado operativo por esta tela.',deptTotal:'total',deptUnassigned:'sem departamento',deptOperative:'operativos',deptConnected:'conectados',deptRegistered:'registrados',deptDisabled:'desabilitados',liveSchema:'esquema',statusUnavailable:'Status de TEST indisponível',backupLabel:'backup',navLabel:'Navegação Hive',overview:'Visão geral',chat:'Chat IA',departments:'Departamentos',company:'Empresa',heading:'Centro de inteligência',disabled:'INFERÊNCIA DESATIVADA',
@@ -205,6 +208,11 @@ export function HiveConsole(){
   void load()
   return()=>{active=false}
  },[tab,missionsAttempt])
+ // Identidad del operador: la confirma el servidor con el token de la sesión. Sirve para
+ // verificar el UUID legítimo que hay que registrar en Neon; no muestra ni guarda tokens.
+ const[operator,setOperator]=useState<HiveOperator|null>(null)
+ const[operatorState,setOperatorState]=useState<'IDLE'|'LOADING'|'READY'|'UNAVAILABLE'|'FORBIDDEN'>('IDLE')
+ const[operatorCopied,setOperatorCopied]=useState(false)
  const[status,setStatus]=useState<HiveStatus|null>(null)
  const[statusError,setStatusError]=useState<''|'TIMEOUT'|'UNAVAILABLE'>('')
  const[attempt,setAttempt]=useState(0)
@@ -219,6 +227,28 @@ export function HiveConsole(){
   const load=async()=>{try{const {data,error}=await supabase.functions.invoke<HiveStatus>('ugo-hive-status',{method:'GET',signal:controller.signal});if(!active)return;if(error||!data||data.environment!=='TEST')throw new Error('STATUS_UNAVAILABLE');setStatus(data);setStatusError('')}catch{if(!active)return;setStatus(null);setStatusError(controller.signal.aborted?'TIMEOUT':'UNAVAILABLE')}finally{clearTimeout(timer)}}
   void load()
   return()=>{active=false;clearTimeout(timer);controller.abort()}
+ },[attempt])
+ useEffect(()=>{
+  if(!HIVE_CONSOLE_ENDPOINT)return
+  let active=true
+  const load=async()=>{
+   setOperatorState('LOADING')
+   try{
+    const{data}=await supabase.auth.getSession()
+    const token=data.session?.access_token
+    if(!token){if(active)setOperatorState('FORBIDDEN');return}
+    const identity=await loadHiveOperator({token})
+    if(!active)return
+    setOperator(identity);setOperatorState('READY')
+   }catch(error){
+    if(!active)return
+    const code=(error as{code?:string}).code
+    setOperator(null)
+    setOperatorState(code==='FORBIDDEN'||code==='AUTH_REQUIRED'?'FORBIDDEN':'UNAVAILABLE')
+   }
+  }
+  void load()
+  return()=>{active=false}
  },[attempt])
  useEffect(()=>{
   // Datos reales por el endpoint autenticado: una sola lectura acotada, sin sondeo. Sin
@@ -280,6 +310,19 @@ export function HiveConsole(){
    <button type="button" aria-current={tab==='departments'?'page':undefined} onClick={()=>setTab('departments')}>{tr.departments}</button>
    <button type="button" aria-current={tab==='company'?'page':undefined} onClick={()=>setTab('company')}>{co.tab}</button>
   </nav>
+  <section className="ugo-hive-identity" aria-label={copy.identityTitle}>
+   <div><strong>{copy.identityTitle}</strong><small>{copy.identityHint}</small></div>
+   {operatorState==='READY'&&operator?<div className="ugo-hive-identity-row">
+    <span>{copy.identityUser}: <code>{operator.user_id}</code></span>
+    {operator.email?<span className="ugo-hive-identity-mail">{operator.email}</span>:null}
+    <button type="button" onClick={()=>{void navigator.clipboard?.writeText(operator.user_id).then(()=>{setOperatorCopied(true);setTimeout(()=>setOperatorCopied(false),2000)}).catch(()=>setOperatorCopied(false))}}>{operatorCopied?copy.identityCopied:copy.identityCopy}</button>
+   </div>:null}
+   {operatorState==='LOADING'?<small>{tr.liveWait}</small>:null}
+   {operatorState==='UNAVAILABLE'||operatorState==='FORBIDDEN'||operatorState==='IDLE'?<small className="ugo-hive-identity-off">{copy.identityUnavailable}</small>:null}
+   {operatorState==='READY'&&operator?<div className="ugo-hive-identity-sql"><small>{copy.identityRegister}</small>
+    <code>{OPERATOR_REGISTRATION_SQL(operator.user_id)}</code>
+   </div>:null}
+  </section>
   {tab==='overview'&&<div className="ugo-hive-stack"><div className="ugo-hive-cards">
    <article><small>{tr.router}</small><strong>{tr.prepared}</strong><p>{tr.routerInfo}</p></article>
    <article><small>{tr.provider}</small><strong>{tr.unverified}</strong><p>{tr.providerInfo}</p></article>
@@ -397,11 +440,13 @@ export function HiveConsole(){
     <h3>{copy.activationTitle}</h3>
     <p>{copy.activationHint}</p>
     <p><strong>{copy.activationPlanGate}</strong> {live.plan_execution_authorized?copy.activationPlanGateOn:copy.activationPlanGateOff}</p>
-    <div className="ugo-hive-activation-grid">{live.activation.map(row=><article key={row.department_id??row.name} data-agent-state={row.agent_state}>
+    <div className="ugo-hive-activation-grid">{live.activation.map(row=><article key={row.department_id??row.name} data-agent-state={row.agent_state} data-titular={row.agent_key??'UNKNOWN'}>
      <strong>D{row.department_id??'—'} · {row.name}</strong>
-     <span>{row.agent_key??'—'} · {row.agent_state==='OPERATIVE'?copy.activationOperative:row.agent_state==='REGISTERED'?copy.activationRegistered:row.agent_state==='MISSING'?copy.activationMissing:row.agent_state}</span>
+     <span>{copy.activationTitular}: {row.agent_key?(row.agent_key+' · '+(row.agent_state==='OPERATIVE'?copy.activationOperative:row.agent_state==='REGISTERED'?copy.activationRegistered:row.agent_state==='MISSING'?copy.activationMissing:row.agent_state)):copy.activationTitularMissing}</span>
+     <small>{copy.activationEffective}: {row.effective_agent_key?(row.effective_agent_key+' · '+(row.effective_agent_state??'—')):copy.activationNoEffective}</small>
+     <small>{copy.activationSpecialists}: {row.specialists.length?row.specialists.map(entry=>entry.agent_key+' · '+entry.state).join('; '):copy.activationNoSpecialists}</small>
      <small>{copy.activationProfile}: {row.profile?row.profile.key+'@'+(row.profile.revision??'—'):copy.activationNoProfile}</small>
-     <small>{copy.activationEvidence}: {row.succeeded_jobs>0?row.succeeded_jobs:copy.activationNoEvidence}</small>
+     <small>{copy.activationDeptEvidence}: {row.succeeded_jobs>0?row.succeeded_jobs:copy.activationNoEvidence} · {copy.activationAgentEvidence}: {row.agent_succeeded_jobs}</small>
     </article>)}</div>
    </section>:null}
    <p><small>{tr.sourceLabel}: {HIVE_CATALOG.source} · {tr.snapshotLabel}: {HIVE_CATALOG.capturedAt} · {HIVE_CATALOG.environment} · {HIVE_CATALOG.departments.length} · {HIVE_CATALOG.totalAgents} {tr.agentsLabel} · {HIVE_CATALOG.disabledAgents} {tr.disabledAgents}</small></p>
@@ -428,7 +473,8 @@ export function HiveConsole(){
     <small>{department.agentKey}</small>
     <small>{department.agentState==='OPERATIVE'?co.stateOperative:department.agentState==='REGISTERED'?co.stateRegistered:department.agentState==='MISSING'?co.stateMissing:co.stateUnknown} · {co.stateSource}: {department.stateSource==='SNAPSHOT'?co.sourceSnapshot:co.sourceNoData}</small>
     <small>{co.profileLabel}: {department.profile?department.profile.key+'@'+(department.profile.revision??'—'):co.noProfile}</small>
-    <small>{co.evidenceLabel}: {department.hasEvidence?String(department.succeededJobs):co.noEvidence}</small>
+    <small>{co.effectiveLabel}: {department.effectiveAgent??co.noEffective}</small>
+    <small>{co.evidenceLabel}: {department.hasEvidence?String(department.succeededJobs):co.noEvidence} · {co.titularEvidenceLabel}: {department.agentSucceededJobs===null?co.stateUnknown:String(department.agentSucceededJobs)}</small>
    </article>)}</div>
    <h3>{co.chainTitle}</h3>
    <p><small>{co.chainHint}</small></p>

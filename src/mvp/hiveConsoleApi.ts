@@ -44,14 +44,26 @@ export type HiveDepartmentView = {
   disabled: number
 }
 
-/** Estado real de activación de un departamento (etapa 8). `MISSING` = no reconciliado. */
+/**
+ * Estado real de un departamento. Tres cosas distintas, que antes se confundían:
+ *  · `agent_key`/`agent_state`  → TITULAR canónico (carta de la empresa) y su estado real;
+ *  · `effective_agent_key`      → quién está operativo AHORA (puede ser un especialista);
+ *  · `specialists`              → el resto del departamento, con su estado.
+ * Y dos estadísticas: `succeeded_jobs` es del DEPARTAMENTO (histórica, incluye especialistas);
+ * `agent_succeeded_jobs` es del TITULAR y de nadie más. `MISSING` = no reconciliado.
+ */
 export type HiveActivationView = {
   department_id: number | null
   name: string
   agent_key: string | null
   agent_state: 'OPERATIVE' | 'CONNECTED' | 'REGISTERED' | 'DISABLED' | 'MISSING'
+  titular_registered: boolean
+  effective_agent_key: string | null
+  effective_agent_state: string | null
   profile: { key: string; revision: number | null } | null
   succeeded_jobs: number
+  agent_succeeded_jobs: number
+  specialists: { agent_key: string; state: string }[]
 }
 
 export type HiveSnapshot = {
@@ -157,10 +169,20 @@ export function parseHiveSnapshot(payload: unknown): HiveSnapshot | null {
           agent_state: (['OPERATIVE', 'CONNECTED', 'REGISTERED', 'DISABLED'] as const).includes(item.agent_state as never)
             ? (item.agent_state as HiveActivationView['agent_state'])
             : 'MISSING',
+          titular_registered: item.titular_registered === true,
+          effective_agent_key: typeof item.effective_agent_key === 'string' ? item.effective_agent_key : null,
+          effective_agent_state: typeof item.effective_agent_state === 'string' ? item.effective_agent_state : null,
           profile: isObject(item.profile) && typeof item.profile.key === 'string'
             ? { key: item.profile.key, revision: Number.isInteger(item.profile.revision) ? (item.profile.revision as number) : null }
             : null,
           succeeded_jobs: isCount(item.succeeded_jobs) ? item.succeeded_jobs : 0,
+          agent_succeeded_jobs: isCount(item.agent_succeeded_jobs) ? item.agent_succeeded_jobs : 0,
+          specialists: Array.isArray(item.specialists)
+            ? item.specialists.filter(isObject).map(entry => ({
+                agent_key: typeof entry.agent_key === 'string' ? entry.agent_key : 'UNKNOWN',
+                state: typeof entry.state === 'string' ? entry.state : 'MISSING',
+              })).slice(0, 40)
+            : [],
         }))
       : [],
     plan_execution_authorized: payload.plan_execution_authorized === true,
@@ -198,6 +220,65 @@ const DEFAULT_HIVE_CONSOLE_ENDPOINT = 'https://ugo-hive-console-api.onrender.com
 export const HIVE_CONSOLE_ENDPOINT = String(
   (import.meta.env?.VITE_HIVE_CONSOLE_API as string | undefined) || DEFAULT_HIVE_CONSOLE_ENDPOINT,
 ).trim().replace(/\/$/, '')
+
+/**
+ * Identidad del operador tal como la confirma el SERVIDOR (no el navegador). El UUID es el dato
+ * que hace falta para registrar al Super Admin en Neon; el token nunca se devuelve ni se guarda.
+ */
+export type HiveOperator = {
+  user_id: string
+  role: 'SUPER_ADMIN'
+  active: true
+  email: string | null
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function parseHiveOperator(payload: unknown): HiveOperator | null {
+  if (!isObject(payload) || payload.environment !== 'TEST') return null
+  const operator = payload.operator
+  if (!isObject(operator)) return null
+  if (typeof operator.user_id !== 'string' || !UUID.test(operator.user_id)) return null
+  if (operator.role !== 'SUPER_ADMIN' || operator.active !== true) return null
+  return {
+    user_id: operator.user_id.toLowerCase(),
+    role: 'SUPER_ADMIN',
+    active: true,
+    email: typeof operator.email === 'string' ? operator.email : null,
+  }
+}
+
+/** Una sola lectura de `/api/hive/me`, con el mismo criterio: sin reintentos ni sondeo. */
+export async function loadHiveOperator(options: {
+  endpoint?: string
+  token: string
+  signal?: AbortSignal
+  fetchImpl?: typeof fetch
+  timeoutMs?: number
+}): Promise<HiveOperator> {
+  const endpoint = (options.endpoint ?? HIVE_CONSOLE_ENDPOINT).replace(/\/$/, '')
+  if (!endpoint) throw Object.assign(new Error('NOT_CONFIGURED'), { code: 'NOT_CONFIGURED' as const })
+  const call = options.fetchImpl ?? fetch
+  const caller = options.signal ?? new AbortController().signal
+  const signal = AbortSignal.any([caller, AbortSignal.timeout(options.timeoutMs ?? 8000)])
+  let response: Response
+  try {
+    response = await call(`${endpoint}/api/hive/me`, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${options.token}`, accept: 'application/json' },
+      signal, cache: 'no-store', redirect: 'error',
+    })
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
+    throw Object.assign(new Error(timedOut ? 'TIMEOUT' : 'UNAVAILABLE'), { code: timedOut ? 'TIMEOUT' : 'UNAVAILABLE' })
+  }
+  if (response.status === 401) throw Object.assign(new Error('AUTH_REQUIRED'), { code: 'AUTH_REQUIRED' as const })
+  if (response.status === 403) throw Object.assign(new Error('FORBIDDEN'), { code: 'FORBIDDEN' as const })
+  if (!response.ok) throw Object.assign(new Error('UNAVAILABLE'), { code: 'UNAVAILABLE' as const })
+  const operator = parseHiveOperator(await response.json())
+  if (!operator) throw Object.assign(new Error('INVALID'), { code: 'INVALID' as const })
+  return operator
+}
 
 export type HiveSnapshotError = 'NOT_CONFIGURED' | 'AUTH_REQUIRED' | 'FORBIDDEN' | 'TIMEOUT' | 'UNAVAILABLE' | 'INVALID'
 

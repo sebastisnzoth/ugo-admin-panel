@@ -382,7 +382,14 @@ export function AdminPanel() {
     }
   }, [scoutGmailBusy, scoutGmail.connected, adminAuthToken, addToast]);
 
-  useEffect(() => { void loadScoutGmail(); }, [loadScoutGmail]);
+  // El estado de Gmail es un extra del módulo Scout: no se consulta al entrar al panel. Antes se
+  // pedía en cada montaje (llamada privilegiada /api/scout/gmail con la sesión del Super Admin) y
+  // si el servidor no tenía la service key el panel mostraba el aviso «service key no configurada»
+  // sin que el operador hubiera tocado Scout.
+  useEffect(() => {
+    if (section !== 'scout' && section !== 'crm') return;
+    void loadScoutGmail();
+  }, [loadScoutGmail, section]);
   useEffect(() => {
     const params=new URLSearchParams(window.location.search),oauth=params.get('scout_gmail');
     if(oauth==='connected'){addToast('✓ Gmail conectado a Scout.');void loadScoutGmail();}

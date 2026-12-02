@@ -8,3 +8,6 @@ dist/
 # QA artifacts generated locally
 .playwright-mcp/
 /*.png
+
+# Artefactos locales de auditoría (no se versionan)
+.tmp/

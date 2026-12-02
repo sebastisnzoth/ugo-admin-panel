@@ -1,31 +1,43 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { resolveServiceKey, serviceKeyMissingError } from './serviceKey.js';
 
 const SUPABASE_URL=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'https://tmossnqfwfwjrtzwcbmm.supabase.co';
-const SERVICE_KEY=process.env.UGO_TEST_SUPABASE_SERVICE_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SERVICE_KEY||'';
+// Verificación de sesión con la clave pública (diseñada para el navegador): permite rechazar
+// anónimos y tokens vencidos con 401 ANTES de necesitar la service key.
+const SUPABASE_PUBLISHABLE_KEY=process.env.SUPABASE_ANON_KEY||'sb_publishable_meCpkMt79S25M0nHgVv1aQ_V9AMPZEl';
 const GMAIL_SCOPE='openid email https://www.googleapis.com/auth/gmail.send';
 const PRIMARY_CONNECTION='primary';
 
 function bearer(req){const raw=String(req.headers?.authorization||'');return raw.startsWith('Bearer ')?raw.slice(7).trim():''}
 function serviceClient(){
-  if(!SERVICE_KEY)throw Object.assign(new Error('UGO TEST service key no configurada.'),{status:503});
-  return createClient(SUPABASE_URL,SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const{key}=resolveServiceKey();
+  if(!key)throw serviceKeyMissingError();
+  return createClient(SUPABASE_URL,key,{auth:{persistSession:false,autoRefreshToken:false}});
+}
+// Identidad primero: el token se valida con la clave pública, sin depender de la configuración
+// del servidor. Así un anónimo recibe 401 y no un aviso de configuración.
+async function sessionUser(token){
+  const response=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${token}`} });
+  if(!response.ok)throw Object.assign(new Error('Sesión inválida o vencida.'),{status:401});
+  const user=await response.json().catch(()=>null);
+  if(!user?.id)throw Object.assign(new Error('Sesión inválida o vencida.'),{status:401});
+  return user;
 }
 async function requireAdmin(req){
   const token=bearer(req);if(!token)throw Object.assign(new Error('Sesión Admin requerida.'),{status:401});
+  const user=await sessionUser(token);
   const sb=serviceClient();
-  const{data,error}=await sb.auth.getUser(token);
-  if(error||!data?.user)throw Object.assign(new Error('Sesión inválida o vencida.'),{status:401});
-  const{data:profile,error:profileError}=await sb.from('usuarios').select('tipo,activo').eq('id',data.user.id).maybeSingle();
+  const{data:profile,error:profileError}=await sb.from('usuarios').select('tipo,activo').eq('id',user.id).maybeSingle();
   if(profileError)throw profileError;
   if(!profile?.activo||!['admin','superadmin'].includes(String(profile.tipo)))throw Object.assign(new Error('Acceso Admin requerido.'),{status:403});
-  return{user:data.user,sb};
+  return{user,sb};
 }
 function googleConfig(req){
   const clientId=String(process.env.SCOUT_GMAIL_CLIENT_ID||process.env.GOOGLE_GMAIL_CLIENT_ID||process.env.GOOGLE_CALENDAR_CLIENT_ID||'').trim();
   const clientSecret=String(process.env.SCOUT_GMAIL_CLIENT_SECRET||process.env.GOOGLE_GMAIL_CLIENT_SECRET||process.env.GOOGLE_CALENDAR_CLIENT_SECRET||'').trim();
   const stateSecret=String(process.env.SCOUT_GMAIL_STATE_SECRET||process.env.GOOGLE_GMAIL_STATE_SECRET||process.env.GOOGLE_CALENDAR_STATE_SECRET||clientSecret).trim();
-  const configured=Boolean(clientId&&clientSecret&&stateSecret&&SERVICE_KEY);
+  const configured=Boolean(clientId&&clientSecret&&stateSecret&&resolveServiceKey().key);
   const explicit=String(process.env.SCOUT_GMAIL_REDIRECT_URI||process.env.GOOGLE_GMAIL_REDIRECT_URI||'').trim();
   const publicBase=String(process.env.UGO_PUBLIC_BASE_URL||'').trim().replace(/\/$/,'');
   const forwardedProto=String(req.headers?.['x-forwarded-proto']||'https').split(',')[0].trim();
