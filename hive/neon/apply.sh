@@ -69,6 +69,7 @@ MIGRATIONS=(
   11d_stage8_plan_status_predicate_fix.sql
   11e_stage8_plan_readback.sql
   12_stage12_company_missions.sql
+  15_stage15_task_authorization.sql
 )
 
 validate_migrations() {

@@ -96,10 +96,11 @@ Reglas del trigger que no se pueden saltar:
 | `11d_stage8_plan_status_predicate_fix.sql` | Corrige el predicado del estado del plan (`coalesce(status,'')`). Sin esto, un plan normal (sin clave `status`) hacía que el contexto devolviera `NULL` y el worker se negara siempre a delegar. |
 | `11e_stage8_plan_readback.sql` | `hive.console_list_plans(uuid)`: lectura de sólo lectura de los planes persistidos con su autorización y el estado real de cada tarea (emparejando `idempotency_key` `plan:<request>:<task>`). Revoca `PUBLIC` y concede sólo a `hive_console_ro`; no autoriza despacho. |
 | `12_stage12_company_missions.sql` | Etapa 12: misiones de empresa persistentes. Tablas de decisión final, hallazgos y recuperación; funciones de lectura acotadas al usuario (`hive.console_company_missions`), decisión humana final separada de la autorización de ejecución, y `worker_plan_context` endurecido para misiones de empresa (sin misión registrada, con decisión final o con hallazgo HIGH/BLOCKER abierto, el worker no recibe contexto). No enciende interruptores, no activa agentes, no encola y se autoverifica. |
+| `15_stage15_task_authorization.sql` | Etapa 15, paso 1: autorización **por tarea** (`hive.company_task_authorization`, `SINGLE_DISPATCH`, TTL máximo 24 h impuesto en SQL, un solo `GRANTED` por tarea y `dispatch_key` único) y evidencia verificada por tarea (`hive.company_task_evidence`, SHA-256 calculado en SQL desde `hive.jobs.result`). La rotación revoca sólo las pendientes y conserva la historia `CONSUMED`; por eso la decisión humana final deja de exigir una autorización global viva. `worker_plan_context` exige autorización consumida de la tarea y evidencia verificada. No enciende interruptores, no activa agentes, no encola y se autoverifica con `hive.company_stage15_verify()`. |
 
 ## Uso
 
-El paquete completo son **18 archivos** (`00` … `12`). `apply.sh` los enumera y, antes de
+El paquete completo son **19 archivos** (`00` … `12`, `15`). `apply.sh` los enumera y, antes de
 conectar, contrasta esa lista con el directorio: si se añade una migración sin enumerarla,
 aborta en vez de aplicar el paquete a medias.
 

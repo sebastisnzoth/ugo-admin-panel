@@ -13,7 +13,25 @@
 // Cambiar esto NO activa agentes: sólo cambia lo que el plan declara. Activarlos es una
 // decisión de política que requiere autorización humana explícita.
 
+import { createHash } from 'node:crypto'
+
 export const DECLARED_PROFILE_REVISION = 1
+
+/**
+ * UUID determinista para misiones declaradas.
+ *
+ * La base y la consola exigen un `request_id` con forma de UUID. Para una misión preparada de
+ * antemano no sirve un UUID aleatorio (cambiaría en cada ejecución) ni un texto: se deriva del
+ * nombre, así que es reproducible, válido y no colisiona con misiones reales (que usan UUID v4
+ * aleatorios generados por la consola).
+ */
+export function declaredRequestId(label) {
+  const hex = createHash('sha256').update(`ugo-hive:declared:${label}`).digest('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
+/** Identificador de la misión integral persistente del paso 1 de la etapa 15. */
+export const STAGE15_MISSION_REQUEST_ID = declaredRequestId('stage15-integral-mission')
 
 export const DECLARED_AGENT_STATES = Object.freeze({
   1: 'OPERATIVE',

@@ -137,8 +137,12 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
   assert.equal(mine.evidence_state, 'NO_EVIDENCE')
   assert.equal(mine.tasks.length, 5)
   assert.ok(mine.tasks.every(task => task.state === 'NOT_DISPATCHED'))
-  assert.ok(mine.blockers.includes('EXECUTION_AUTHORIZATION_MISSING'))
+  // Etapa 15: `EXECUTION_AUTHORIZATION_MISSING` deja de existir como bloqueo — la autorización
+  // de plan ya no es requisito de la decisión final. Lo que sí sigue bloqueando es el interruptor
+  // global apagado y la decisión humana pendiente.
   assert.ok(mine.blockers.includes('EXECUTION_DISABLED'))
+  assert.equal(mine.blockers.some(blocker => blocker.startsWith('EXECUTION_AUTHORIZATION')), false)
+  assert.equal(mine.phase, 'PREPARED', 'sin autorizaciones por tarea la fase es PREPARED')
   assert.ok(mine.blockers.includes('FINAL_DECISION_PENDING'))
   assert.equal(mine.execution_authorized_now, false)
   assert.equal(asReader(`select jsonb_array_length(hive.console_company_missions('${other}'::uuid))`).out, '0')
@@ -166,16 +170,12 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
   const blockedResume = asWriter(`select hive.console_company_record_recovery('${user}'::uuid,'${request}'::uuid,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,'D1_FINAL','INTERRUPTED','RESUMED',1,'ev:${request}:D1_FINAL')`)
   assert.match(blockedResume.err, /BLOCKING_FINDING_OPEN/)
 
-  // 5 · Decisión final: primero sin autorización de ejecución; luego con tareas sin verificar.
+  // 5 · Decisión final (etapa 15): ya no depende de una autorización de plan viva — era el
+  //     interbloqueo, porque rotar la revoca. Depende de la evidencia y de la concesión de CADA
+  //     tarea, que aquí todavía no existen.
   const early = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'APPROVED','superadmin-ugo','aprobación final de la misión')`)
-  assert.match(early.err, /EXECUTION_AUTHORIZATION_MISSING/)
-
-  must(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
-  const authorized = asWriter(`select hive.console_authorize_plan('${user}'::uuid,'${request}'::uuid,'superadmin-ugo','autorización previa de ejecución')`)
-  assert.ok(authorized.ok, authorized.err)
-
-  const notVerified = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'APPROVED','superadmin-ugo','aprobación final de la misión')`)
-  assert.match(notVerified.err, /TASKS_NOT_VERIFIED:D1_INITIAL/)
+  assert.match(early.err, /TASKS_NOT_VERIFIED:D1_INITIAL/)
+  assert.equal(/EXECUTION_AUTHORIZATION_MISSING/.test(early.err), false, 'el interbloqueo de la etapa 12 no debe reaparecer')
 
   // 6 · Se simulan los cuatro trabajos terminados y verificados (como haría el worker real).
   const tasks = mission.tasks.filter(task => task.kind === 'AGENT_TASK')
@@ -184,34 +184,37 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
       values ('plan:${request}:${task.task_key}', 'p', 'SUCCEEDED', '${task.agent_key}', ${task.department_id},
         '{"source":"plan","requested_by":"${user}","request_id":"${request}","plan_task":"${task.task_key}",
           "profile":${JSON.stringify({ key: task.profile.key, revision: task.profile.revision })}}'::jsonb,
-        '{"delegation":{"delegation_verified":true},"text":"resultado sintético de prueba"}', now())`)
+        '{"delegation":{"delegation_verified":true,"identity_status":"VERIFIED"},"text":"resultado sintético de prueba"}', now())`)
   }
   const withEvidence = JSON.parse(psql(`select hive.console_company_mission_state('${user}'::uuid, '${request}'::uuid)::text`).out)
-  assert.equal(withEvidence.evidence_state, 'HAS_DELEGATED_EVIDENCE')
   assert.ok(withEvidence.tasks.filter(task => task.kind === 'AGENT_TASK').every(task => task.state === 'SUCCEEDED' && task.delegation_verified))
-  assert.ok(withEvidence.blockers.includes('BLOCKING_FINDING_OPEN'))
-  assert.equal(withEvidence.execution_authorized_now, true)
+  assert.equal(withEvidence.execution_authorized_now, false)
 
-  // Un hallazgo abierto impide aprobar: no se cierra "para poder aprobar".
-  const blockedByFinding = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'APPROVED','superadmin-ugo','aprobación final de la misión')`)
-  assert.match(blockedByFinding.err, /OPEN_FINDINGS:1/)
+  // Un trabajo SUCCEEDED sin concesión de tarea consumida NO aprueba: el éxito técnico no es
+  // autorización, y la etapa 15 no acepta evidencia huérfana.
+  const stillNotVerified = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'APPROVED','superadmin-ugo','aprobación final de la misión')`)
+  assert.match(stillNotVerified.err, /TASKS_NOT_VERIFIED:D1_INITIAL/)
 
-  const closed = asWriter(`select hive.console_company_close_finding('${user}'::uuid,'${request}'::uuid,'${finding}'::uuid,'superadmin-ugo','corregido y verificado con evidencia')`)
-  assert.ok(closed.ok, closed.err)
-  assert.equal(must(`select closed_by from hive.company_findings where finding_id = '${finding}'`), 'superadmin-ugo')
-
-  const approved = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'APPROVED','superadmin-ugo','aprobación final de la misión')`)
-  assert.ok(approved.ok, approved.err)
-  assert.match(approved.out, /"decision": "APPROVED"/)
-  assert.match(approved.out, /"execution_authorized": false/)
-  // Decidir no habilita ni retira ejecución: el interruptor no se toca.
-  assert.equal(must(`select value #>> '{}' from hive.settings where key = 'plan_execution_authorized'`), 'true')
+  // Rechazar sí es un acto humano que no exige ejecución previa: no se puede aprobar lo que no
+  // está probado, pero sí se puede rechazar y dejar constancia.
+  const rejected = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'REJECTED','superadmin-ugo','sin concesiones por tarea no hay aprobación posible')`)
+  assert.ok(rejected.ok, rejected.err)
+  assert.match(rejected.out, /"execution_authorized": false/)
+  // Decidir no habilita ni retira ejecución: el interruptor sigue apagado como estaba.
+  assert.equal(must(`select value #>> '{}' from hive.settings where key = 'plan_execution_authorized'`), 'false')
   const repeated = asWriter(`select hive.console_company_final_decision('${user}'::uuid,'${request}'::uuid,'REJECTED','superadmin-ugo','cambio de opinión posterior')`)
   assert.match(repeated.err, /DECISION_ALREADY_RECORDED/)
   const finalState = JSON.parse(psql(`select hive.console_company_mission_state('${user}'::uuid, '${request}'::uuid)::text`).out)
-  assert.equal(finalState.final_human_decision, 'APPROVED')
+  assert.equal(finalState.final_human_decision, 'REJECTED')
   assert.equal(finalState.final_decision.decided_by, 'superadmin-ugo')
   assert.ok(!finalState.blockers.includes('FINAL_DECISION_PENDING'))
+
+  // El hallazgo HIGH abierto sigue impidiendo aprobar (aunque el motivo que sale primero es la
+  // evidencia por tarea). Se cierra con autor y motivo, no en silencio.
+  assert.ok(finalState.blockers.includes('BLOCKING_FINDING_OPEN'))
+  const closed = asWriter(`select hive.console_company_close_finding('${user}'::uuid,'${request}'::uuid,'${finding}'::uuid,'superadmin-ugo','corregido y verificado con evidencia')`)
+  assert.ok(closed.ok, closed.err)
+  assert.equal(must(`select closed_by from hive.company_findings where finding_id = '${finding}'`), 'superadmin-ugo')
 
   // 7 · Recuperación: un solo reintento, con evidencia, y nunca sobre una tarea ya terminada.
   // Fixture: D1_FINAL se deja sin trabajo terminal para poder ejercitar la recuperación; el
@@ -237,6 +240,9 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
   assert.deepEqual(recoveryState.recovery.map(row => row.action), ['RESUMED', 'ABORTED'])
 
   // 8 · Contexto del worker: misión registrada sin decisión final → hay contexto.
+  // FIXTURE DE PRUEBA: el interruptor global se enciende SÓLO en esta base local para poder
+  // ejercitar el camino feliz del contexto. Ninguna función de la etapa 12 ni de la 15 lo
+  // escribe; al final se comprueba que sigue como lo dejó el fixture y se restaura a false.
   //    Con decisión final, con hallazgo HIGH abierto o sin registro → NULL.
   //    Se prepara otro plan para el caso "sin registro" y una tarea con dependencias cumplidas.
   const job = '99999999-9999-4999-8999-999999999999'
@@ -255,6 +261,15 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
 
   // Se borra SOLO la decisión del escenario (fila de prueba creada aquí) para probar el camino feliz.
   must(`delete from hive.company_mission_decision where request_id = '${request}'`)
+  must(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
+  // Etapa 15: sin concesión de ESA tarea consumida en ESE trabajo, el worker no recibe contexto
+  // aunque el trabajo esté LEASED y el plan no tenga decisión final.
+  assert.equal(asWorker(`select hive.worker_plan_context('${job}'::uuid, 'worker-1', 7)`).out, '')
+  must(`insert into hive.company_task_authorization
+    (authorization_id, requested_by, request_id, task_key, agent_key, mode, scope, approved_by, reason, expires_at, dispatch_key, consumed_once, created_at)
+    values ('12121212-1212-4212-8212-121212121212', '${user}', '${request}', 'D1_INITIAL', 'executive-orchestrator', 'CONSUMED', 'SINGLE_DISPATCH',
+            'superadmin-ugo', 'concesión de prueba para el contexto', now() + interval '1 hour',
+            'plan:${request}:D1_INITIAL', true, now() - interval '1 minute')`)
   const contextOk = asWorker(`select hive.worker_plan_context('${job}'::uuid, 'worker-1', 7)`)
   assert.ok(contextOk.ok, contextOk.err)
   assert.match(contextOk.out, /"task_key": "D1_INITIAL"/)
@@ -270,6 +285,9 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
   assert.equal(asWorker(`select hive.worker_plan_context('${job}'::uuid, 'worker-1', 7)`).out, '')
   must(`update hive.company_findings set status = 'CLOSED', closed_at = now(), closed_by = 'superadmin-ugo' where finding_id = '${blocking}'`)
   assert.match(asWorker(`select hive.worker_plan_context('${job}'::uuid, 'worker-1', 7)`).out, /D1_INITIAL/)
+  // El fixture no se revirtió solo: ninguna función tocó el interruptor.
+  assert.equal(must(`select value #>> '{}' from hive.settings where key = 'plan_execution_authorized'`), 'true')
+  must(`update hive.settings set value = 'false'::jsonb where key = 'plan_execution_authorized'`)
 
   // Misión no registrada: mismo plan guardado y autorizado, pero sin fila en company_missions.
   // Se usa una solicitud distinta para no tocar la misión principal (sus hallazgos y la
@@ -279,17 +297,27 @@ test('etapa 12 · misiones persistentes, decisiones separadas y contexto de work
   const orphan = buildCompanyMission({ catalog: catalogOf('OPERATIVE'), knowledge: knowledgeOf(1), requestId: orphanRequest, prompt: PROMPT })
   const orphanSaved = asWriter(`select hive.console_save_plan('${user}'::uuid,'${orphanRequest}'::uuid, ${sqlLiteral(PROMPT)}, ${jsonLiteral(orphan)})`)
   assert.ok(orphanSaved.ok, orphanSaved.err)
-  const orphanAuthorized = asWriter(`select hive.console_authorize_plan('${user}'::uuid,'${orphanRequest}'::uuid,'superadmin-ugo','autorización previa del plan sin misión')`)
-  assert.ok(orphanAuthorized.ok, orphanAuthorized.err)
+  // Ya no se usa `console_authorize_plan`: para una misión de empresa la guarda del contexto es
+  // la concesión de la tarea, no la autorización de plan (etapa 15).
   must(`insert into hive.jobs (id, idempotency_key, prompt, state, agent_key, department_id, payload, lease_owner, lease_token, lease_expires_at)
     values ('${orphanJob}', 'plan:${orphanRequest}:D1_INITIAL', 'p', 'LEASED', 'executive-orchestrator', 1,
       '{"source":"plan","requested_by":"${user}","request_id":"${orphanRequest}","plan_task":"D1_INITIAL",
         "profile":{"key":"department-executive","revision":1}}'::jsonb, 'worker-1', 9, now() + interval '5 minutes')`)
+  must(`update hive.settings set value = 'true'::jsonb where key = 'plan_execution_authorized'`)
   assert.equal(asWorker(`select hive.worker_plan_context('${orphanJob}'::uuid, 'worker-1', 9)`).out, '')
   // Control positivo del mismo caso: registrada la misión, el mismo trabajo sí recibe contexto.
   const orphanRegistered = asWriter(`select hive.console_company_register_mission('${user}'::uuid,'${orphanRequest}'::uuid, ${sqlLiteral(PROMPT)}, ${jsonLiteral(orphan)})`)
   assert.ok(orphanRegistered.ok, orphanRegistered.err)
+  // Registrada la misión pero sin concesión de tarea consumida, sigue sin haber contexto: la
+  // etapa 15 cambió «autorización de plan» por «autorización de esa tarea».
+  assert.equal(asWorker(`select hive.worker_plan_context('${orphanJob}'::uuid, 'worker-1', 9)`).out, '')
+  must(`insert into hive.company_task_authorization
+    (authorization_id, requested_by, request_id, task_key, agent_key, mode, scope, approved_by, reason, expires_at, dispatch_key, consumed_once, created_at)
+    values ('34343434-3434-4434-8434-343434343434', '${user}', '${orphanRequest}', 'D1_INITIAL', 'executive-orchestrator', 'CONSUMED', 'SINGLE_DISPATCH',
+            'superadmin-ugo', 'concesión de prueba del plan huérfano', now() + interval '1 hour',
+            'plan:${orphanRequest}:D1_INITIAL', true, now() - interval '1 minute')`)
   assert.match(asWorker(`select hive.worker_plan_context('${orphanJob}'::uuid, 'worker-1', 9)`).out, /D1_INITIAL/)
+  must(`update hive.settings set value = 'false'::jsonb where key = 'plan_execution_authorized'`)
 
   // 9 · El worker no puede escribir nada de la etapa 12.
   assert.equal(asWorker(`select count(*) from hive.company_findings`).ok, false)

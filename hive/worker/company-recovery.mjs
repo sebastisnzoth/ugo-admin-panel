@@ -5,6 +5,8 @@
 //   · PARCIAL      → se reanuda una vez si no hay hallazgo bloqueante ni pérdida de evidencia;
 //   · INTERRUPTED  → lease perdido sin estado terminal: se reanuda una vez;
 //   · FAILED       → sólo se reanuda si el fallo está explicado y no se reintentó antes;
+//   · IDENTIDAD    → captura ausente: se reanuda una vez exigiendo captura nueva. Identidad
+//                    contradictoria (MISMATCH): nunca se reanuda — se aborta y se escala;
 //   · pérdida de evidencia, hallazgo bloqueante o segundo reintento → ABORT + escalar.
 //
 // "Reanudar" aquí significa proponer la reanudación con su intento y su referencia de evidencia.
@@ -15,16 +17,40 @@ export const RECOVERY_VERSION = 'company-recovery-v1'
 /** Un único reintento expresamente autorizado. El segundo no se propone: se escala. */
 export const MAX_RETRIES = 1
 
-export const CAUSES = Object.freeze(['TIMEOUT', 'PARTIAL', 'INTERRUPTED', 'FAILED'])
+// `IDENTITY` se persiste como causa propia: «el trabajo terminó pero su identidad no está
+// acreditada» no es un timeout ni un fallo funcional, y confundirlos escondería el problema.
+export const CAUSES = Object.freeze(['TIMEOUT', 'PARTIAL', 'INTERRUPTED', 'FAILED', 'IDENTITY'])
 export const ACTIONS = Object.freeze(['NONE', 'RESUME', 'ABORT', 'ESCALATE'])
 
 const TIMEOUT_PATTERN = /timeout|timed out|etimedout|deadline/i
+
+/**
+ * Estado de identidad de un trabajo, tal como lo dejó la captura nativa de la etapa 14.
+ * `VERIFIED` es el único estado que cuenta como acreditado.
+ */
+export function identityStatusOf(job = null) {
+  const delegation = job?.result?.delegation ?? job?.delegation ?? null
+  if (!delegation || typeof delegation !== 'object') return { status: 'NOT_EVIDENCED', verified: false }
+  const status = text(delegation.identity_status ?? delegation.identity?.status).toUpperCase()
+  const verified = delegation.delegation_verified === true && (status === '' || status === 'VERIFIED')
+  if (verified) return { status: 'VERIFIED', verified: true }
+  if (status === 'MISMATCH' || status === 'CONTRADICTION') return { status: 'MISMATCH', verified: false }
+  return { status: 'NOT_EVIDENCED', verified: false }
+}
 const text = value => (typeof value === 'string' ? value.trim() : '')
 
 export function classifyOutcome({ job = null, now = Date.now() } = {}) {
   if (!job) return { cause: 'NOT_STARTED', terminal: false, has_result: false }
   const state = text(job.state).toUpperCase()
-  if (state === 'SUCCEEDED') return { cause: 'SUCCEEDED', terminal: true, has_result: true }
+  if (state === 'SUCCEEDED') {
+    // «SUCCEEDED» no acredita identidad por sí solo: un trabajo sin identidad verificada NO es
+    // un éxito de la cadena. Se separa para que la recuperación no lo dé por bueno.
+    const identity = identityStatusOf(job)
+    if (!identity.verified) {
+      return { cause: 'IDENTITY_UNACCREDITED', terminal: false, has_result: true, identity }
+    }
+    return { cause: 'SUCCEEDED', terminal: true, has_result: true, identity }
+  }
   const hasResult = job.result !== null && job.result !== undefined && typeof job.result === 'object'
   if (state === 'FAILED') {
     return { cause: 'FAILED', terminal: true, has_result: hasResult, timeout: TIMEOUT_PATTERN.test(text(job.last_error)) }
@@ -118,6 +144,32 @@ export function planRecovery({ mission, jobs = [], findings = [], recoveries = [
     }
   }
 
+  // Identidad: una contradicción nunca se reintenta en automático; una captura ausente se
+  // reanuda una vez exigiendo captura nueva, sin consumir inferencia para «adivinar» quién fue.
+  if (outcome.cause === 'IDENTITY_UNACCREDITED') {
+    const identity = outcome.identity ?? identityStatusOf(job)
+    if (identity.status === 'MISMATCH') {
+      return {
+        ...base, action: 'ABORT', code: 'IDENTITY_MISMATCH', cause: 'IDENTITY', attempt: 0,
+        requires_human: true, preserves_evidence: true, reasons: ['IDENTITY_MISMATCH'],
+        identity_status: identity.status,
+      }
+    }
+    if (previousResumes >= MAX_RETRIES) {
+      return {
+        ...base, action: 'ESCALATE', code: 'RETRY_LIMIT', cause: 'IDENTITY', attempt: previousResumes + 1,
+        requires_human: true, reasons: ['RETRY_LIMIT'], identity_status: identity.status,
+      }
+    }
+    return {
+      ...base, action: 'RESUME', code: 'RESUME_AFTER_IDENTITY_CAPTURE_MISSING', cause: 'IDENTITY',
+      attempt: previousResumes + 1, requires_human: true, requires_identity_capture: true,
+      identity_status: identity.status, partial_evidence: outcome.has_result === true,
+      preserve: { evidence_ref: pending.evidence_ref ?? null, partial_result: outcome.has_result === true },
+      inference: 0, jobs_enqueued: 0,
+    }
+  }
+
   if (outcome.cause === 'FAILED' && !text(job?.last_error)) {
     // Un fallo sin motivo no se reintenta a ciegas: se escala con lo que hay.
     return { ...base, action: 'ESCALATE', code: 'FAILURE_UNEXPLAINED', attempt: 1, requires_human: true, reasons: ['FAILURE_UNEXPLAINED'] }
@@ -154,7 +206,11 @@ export function validateRecovery(plan) {
     if (!Number.isInteger(plan.attempt) || plan.attempt < 1) problems.push('ATTEMPT_INVALID')
     if (plan.attempt > MAX_RETRIES) problems.push('RETRY_LIMIT')
     if (!plan.cause) problems.push('CAUSE_MISSING')
-    if (plan.requires_human === true) problems.push('RESUME_REQUIRES_HUMAN')
+    // Reanudar por identidad no acreditada exige una captura nueva y una persona que la acepte:
+    // es la única reanudación que puede exigir intervención humana y seguir siendo válida.
+    if (plan.requires_human === true && plan.cause !== 'IDENTITY') problems.push('RESUME_REQUIRES_HUMAN')
+    if (plan.cause === 'IDENTITY' && plan.requires_human !== true) problems.push('IDENTITY_RESUME_REQUIRES_HUMAN')
+    if (plan.cause === 'IDENTITY' && plan.requires_identity_capture !== true) problems.push('IDENTITY_RESUME_WITHOUT_CAPTURE')
     if (plan.jobs_enqueued !== 0 || plan.inference !== 0) problems.push('RECOVERY_MUST_NOT_EXECUTE')
   }
   if (plan.action === 'ABORT' && plan.requires_human !== true) problems.push('ABORT_MUST_ESCALATE')

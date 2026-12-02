@@ -40,8 +40,14 @@ test('la misión encadena D1_INITIAL → D9_QA → D14_AUDIT → D1_FINAL → SU
     ['D1_INITIAL', 'D9_QA', 'D14_AUDIT', 'D1_FINAL', 'SUPER_ADMIN'])
   // El orden topológico coincide con la secuencia: consolidar va después de auditar.
   assert.deepEqual(mission.order, ['D1_INITIAL', 'D9_QA', 'D14_AUDIT', 'D1_FINAL', 'SUPER_ADMIN'])
-  assert.equal(mission.status, 'REVIEW_MULTI_DEPARTMENT')
+  assert.equal(mission.status, 'PLAN_READY')
   assert.deepEqual(mission.blocking, [])
+  assert.deepEqual(mission.rotation_required, [])
+  // La compuerta humana nunca es un trabajo despachable.
+  assert.equal(mission.human_gate.dispatchable, false)
+  assert.equal(mission.preparation.human_gate_dispatchable, false)
+  assert.equal(mission.authorization.scope, 'PER_TASK')
+  assert.deepEqual(mission.authorization.task_keys, ['D1_INITIAL', 'D9_QA', 'D14_AUDIT', 'D1_FINAL'])
   for (const task of mission.tasks) {
     assert.equal(task.execution_authorized, false)
     assert.equal(task.attempts, 0)
@@ -105,22 +111,47 @@ test('la misión no se construye si alguien pide ejecutarla', () => {
   assert.throws(() => build({ executionAuthorized: true }), /EXECUTION_AUTHORIZATION_NOT_ALLOWED/)
 })
 
-test('estado real declarado de TEST: D9 y D14 bloquean, D1 no', () => {
+test('estado real declarado de TEST: D9 y D14 en REGISTERED son rotación, no bloqueo', () => {
   const mission = buildCompanyMission({
     requestId: 'req-real',
     catalog: catalogOf('REGISTERED').map(entry => entry.department_id === 1 ? { ...entry, state: 'OPERATIVE' } : entry),
     knowledge: knowledgeOf(1),
   })
-  assert.equal(mission.status, 'BLOCKED')
-  assert.deepEqual(mission.blocking, [
-    { task_key: 'D9_QA', reason: 'AGENT_NOT_OPERATIVE' },
-    { task_key: 'D14_AUDIT', reason: 'AGENT_NOT_OPERATIVE' },
-  ])
+  // Etapa 15: un agente REGISTERED existe y se resuelve con una rotación explícita del operador.
+  assert.equal(mission.status, 'ROTATION_REQUIRED')
+  assert.deepEqual(mission.blocking, [])
+  assert.deepEqual(mission.rotation_required.map(item => item.task_key), ['D9_QA', 'D14_AUDIT'])
+  assert.deepEqual(mission.rotation_required.map(item => item.catalog_state), ['REGISTERED', 'REGISTERED'])
+  assert.equal(mission.tasks.find(task => task.task_key === 'D9_QA').availability, 'ROTATABLE')
   const readiness = missionReadiness(mission)
-  assert.equal(readiness.ok, false)
+  assert.equal(readiness.prepared, true, 'la misión completa se prepara sin los cuatro operativos')
+  assert.equal(readiness.ok, true)
   assert.equal(readiness.audit_ok, true)
+  assert.equal(readiness.awaiting_rotation, true)
   assert.equal(readiness.executable, false)
   assert.equal(readiness.awaiting_human_authorization, true)
+
+  // Y lo que ninguna rotación arregla sigue siendo bloqueo duro.
+  const disabled = buildCompanyMission({
+    requestId: 'req-disabled',
+    catalog: catalogOf('OPERATIVE').map(entry => entry.department_id === 14 ? { ...entry, state: 'DISABLED' } : entry),
+    knowledge: knowledgeOf(1),
+  })
+  assert.equal(disabled.status, 'BLOCKED')
+  assert.deepEqual(disabled.blocking.map(item => [item.task_key, item.reason]), [['D14_AUDIT', 'AGENT_DISABLED']])
+  assert.equal(missionReadiness(disabled).prepared, false)
+
+  const absent = buildCompanyMission({
+    requestId: 'req-absent',
+    catalog: catalogOf('OPERATIVE').filter(entry => entry.department_id !== 9),
+    knowledge: knowledgeOf(1),
+  })
+  assert.deepEqual(absent.blocking.map(item => [item.task_key, item.reason]), [['D9_QA', 'AGENT_MISSING']])
+
+  const noCensus = buildCompanyMission({ requestId: 'req-nocensus', knowledge: knowledgeOf(1) })
+  assert.equal(noCensus.status, 'BLOCKED')
+  assert.equal(noCensus.preparation.census_declared, false)
+  assert.deepEqual([...new Set(noCensus.blocking.map(item => item.reason))], ['CENSUS_NOT_DECLARED'])
 
   const withoutProfile = buildCompanyMission({
     requestId: 'req-noprofile',

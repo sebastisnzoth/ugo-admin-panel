@@ -453,10 +453,14 @@ export function HiveConsole(){
     <div className="ugo-hive-company-missions">{missions.map(item=><article key={item.request_id} data-evidence-state={item.evidence_state}>
      <strong>{item.request_id}</strong>
      <small>{item.created_at??co.stateUnknown} · {item.plan_status||co.stateUnknown} · {co.missionCensus}: {item.operative===null?co.missionCensusUnknown:String(item.operative)}{item.hugo_operative?'':(' · '+co.missionCensusUnknown)}</small>
+     <small>{co.missionPhase}: {co.missionPhaseNames[item.phase]}</small>
      <small>{co.missionExecutionGate}: {item.gates.execution_authorized?co.missionGranted:item.gates.execution_revoked?co.missionRevoked:co.missionNotGranted}</small>
+     <small>{co.missionTaskAuth}: {co.missionAuthGranted}: {item.authorizations.granted} · {co.missionAuthConsumed}: {item.authorizations.consumed} · {co.missionAuthRevoked}: {item.authorizations.revoked}</small>
      <small>{co.missionFinalGate}: {item.final_decision==='APPROVED'?co.missionFinalApproved:item.final_decision==='REJECTED'?co.missionFinalRejected:co.missionFinalPending}</small>
-     <ul className="ugo-hive-company-mission-tasks">{item.tasks.map(task=><li key={task.task_key} data-task-state={task.state}>
+     <ul className="ugo-hive-company-mission-tasks">{item.tasks.map(task=><li key={task.task_key} data-task-state={task.state} data-authorization={task.authorization_mode} data-evidence={task.evidence_status}>
       {task.task_key} · {task.kind==='HUMAN_GATE'?co.stepHuman:task.agent_key} · {task.state}{task.delegation_verified?' · '+co.missionGranted:''}
+      {' · '}{co.missionTaskAuthShort}: {co.missionAuthModes[task.authorization_mode]}{' · '}{co.missionTaskEvidenceShort}: {co.missionEvidenceStates[task.evidence_status]}
+      {task.availability==='ROTATABLE'?' · '+co.missionRotatable:''}
      </li>)}</ul>
      <small>{co.missionTasks}: {item.tasks.filter(task=>task.state==='SUCCEEDED').length}/{item.tasks.filter(task=>task.kind==='AGENT_TASK').length} · {co.missionFindings}: {item.findings_open} · {co.missionRotations}: {item.rotations} · {co.missionRecovery}: {item.recoveries}</small>
      <small>{co.missionEvidence}: {item.evidence_state}</small>

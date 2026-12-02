@@ -16,6 +16,13 @@ export const COMPANY_MISSION_ROUTE = '/api/hive/company/mission'
 
 export type MissionTaskState = 'NOT_DISPATCHED' | 'QUEUED' | 'LEASED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
 export type MissionDecision = 'PENDING' | 'APPROVED' | 'REJECTED'
+// Etapa 15: la misión declara en qué acto está (planificar, autorizar, ejecutar, decidir).
+export type MissionPhase =
+  | 'PREPARED' | 'PARTIALLY_AUTHORIZED' | 'IN_PROGRESS' | 'RECOVERING'
+  | 'AWAITING_FINAL_DECISION' | 'APPROVED' | 'REJECTED' | 'REVOKED' | 'BLOCKED' | 'INVALID' | 'UNKNOWN'
+export type TaskAuthorizationMode = 'GRANTED' | 'CONSUMED' | 'REVOKED' | 'NONE' | 'UNKNOWN'
+export type TaskEvidenceStatus = 'VERIFIED' | 'REJECTED' | 'NO_EVIDENCE' | 'UNKNOWN'
+export type TaskAvailability = 'OPERATIVE' | 'ROTATABLE' | 'BLOCKED' | 'HUMAN' | 'UNKNOWN'
 
 export type MissionTaskView = {
   task_key: string
@@ -25,6 +32,9 @@ export type MissionTaskView = {
   state: MissionTaskState
   delegation_verified: boolean
   evidence_ref: string
+  availability: TaskAvailability
+  authorization_mode: TaskAuthorizationMode
+  evidence_status: TaskEvidenceStatus
 }
 
 export type CompanyMissionView = {
@@ -42,6 +52,9 @@ export type CompanyMissionView = {
   blockers: string[]
   operative: number | null
   hugo_operative: boolean
+  phase: MissionPhase
+  authorizations: { granted: number; consumed: number; revoked: number }
+  verified_evidence: number
 }
 
 export type CompanyMissionsError = 'NOT_CONFIGURED' | 'AUTH_REQUIRED' | 'FORBIDDEN' | 'TIMEOUT' | 'UNAVAILABLE' | 'INVALID'
@@ -49,6 +62,11 @@ export type CompanyMissionsError = 'NOT_CONFIGURED' | 'AUTH_REQUIRED' | 'FORBIDD
 const TASK_STATES: MissionTaskState[] = ['NOT_DISPATCHED', 'QUEUED', 'LEASED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED']
 const DECISIONS: MissionDecision[] = ['PENDING', 'APPROVED', 'REJECTED']
 const EVIDENCE = ['NO_EVIDENCE', 'PARTIAL_EVIDENCE', 'HAS_DELEGATED_EVIDENCE'] as const
+const PHASES: MissionPhase[] = ['PREPARED', 'PARTIALLY_AUTHORIZED', 'IN_PROGRESS', 'RECOVERING',
+  'AWAITING_FINAL_DECISION', 'APPROVED', 'REJECTED', 'REVOKED', 'BLOCKED', 'INVALID', 'UNKNOWN']
+const AUTH_MODES: TaskAuthorizationMode[] = ['GRANTED', 'CONSUMED', 'REVOKED', 'NONE', 'UNKNOWN']
+const EVIDENCE_STATUSES: TaskEvidenceStatus[] = ['VERIFIED', 'REJECTED', 'NO_EVIDENCE', 'UNKNOWN']
+const AVAILABILITIES: TaskAvailability[] = ['OPERATIVE', 'ROTATABLE', 'BLOCKED', 'HUMAN', 'UNKNOWN']
 
 const fail = (code: CompanyMissionsError) => Object.assign(new Error(code), { code })
 
@@ -70,6 +88,12 @@ export function parseCompanyMission(raw: unknown): CompanyMissionView | null {
     if (!TASK_STATES.includes(state)) return null
     const kind = String(task.kind ?? '') as MissionTaskView['kind']
     if (kind !== 'AGENT_TASK' && kind !== 'HUMAN_GATE') return null
+    const availability = String(task.availability ?? 'UNKNOWN') as TaskAvailability
+    if (!AVAILABILITIES.includes(availability)) return null
+    const authorizationMode = String(task.authorization_mode ?? 'NONE') as TaskAuthorizationMode
+    if (!AUTH_MODES.includes(authorizationMode)) return null
+    const evidenceStatus = String(task.evidence_status ?? 'NO_EVIDENCE') as TaskEvidenceStatus
+    if (!EVIDENCE_STATUSES.includes(evidenceStatus)) return null
     tasks.push({
       task_key: String(task.task_key ?? ''),
       kind,
@@ -78,11 +102,19 @@ export function parseCompanyMission(raw: unknown): CompanyMissionView | null {
       state,
       delegation_verified: task.delegation_verified === true,
       evidence_ref: String(task.evidence_ref ?? ''),
+      availability,
+      authorization_mode: authorizationMode,
+      evidence_status: evidenceStatus,
     })
   }
   const gates = (mission.gates && typeof mission.gates === 'object' ? mission.gates : {}) as Record<string, unknown>
   const census = (mission.operative_census && typeof mission.operative_census === 'object' ? mission.operative_census : {}) as Record<string, unknown>
   const counts = (mission.counts && typeof mission.counts === 'object' ? mission.counts : {}) as Record<string, unknown>
+  const rawPhase = String(mission.phase ?? 'UNKNOWN') as MissionPhase
+  if (!PHASES.includes(rawPhase)) return null
+  const authCounts = (mission.authorization_counts && typeof mission.authorization_counts === 'object' ? mission.authorization_counts : {}) as Record<string, unknown>
+  const evidenceCounts = (mission.evidence_counts && typeof mission.evidence_counts === 'object' ? mission.evidence_counts : {}) as Record<string, unknown>
+  const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
   return {
     request_id: mission.request_id,
     created_at: typeof mission.created_at === 'string' ? mission.created_at : null,
@@ -104,6 +136,13 @@ export function parseCompanyMission(raw: unknown): CompanyMissionView | null {
     blockers: Array.isArray(mission.blockers) ? mission.blockers.filter((item): item is string => typeof item === 'string') : [],
     operative: typeof census.operative === 'number' ? census.operative : null,
     hugo_operative: census.hugo_operative === true,
+    phase: rawPhase,
+    authorizations: {
+      granted: count(authCounts.granted),
+      consumed: count(authCounts.consumed),
+      revoked: count(authCounts.revoked),
+    },
+    verified_evidence: count(evidenceCounts.verified),
   }
 }
 

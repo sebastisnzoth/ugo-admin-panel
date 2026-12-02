@@ -29,7 +29,9 @@ marca nada como hecho.
 | `company-evidence.mjs` | seis dimensiones separadas: transporte, identidad, técnica, funcional, auditoría y autorización humana |
 | `company-state.mjs` | estado de la empresa para la consola, con `UNKNOWN` explícito y sin simulación |
 | `company-routing.mjs` | enruta cada turno de la cadena al departamento operativo y calcula la rotación que conserva a `hugo` y el techo de dos operativos: no activa a nadie |
-| `company-recovery.mjs` | clasifica timeout/parcial/interrupción/fallo y propone **un** reintento con la evidencia conservada; lo demás se escala |
+| `company-recovery.mjs` | clasifica timeout/parcial/interrupción/identidad no acreditada/fallo y propone **un** reintento con la evidencia conservada; una contradicción de identidad se aborta y lo demás se escala |
+| `company-authorization.mjs` | autorización **por tarea** (`SINGLE_DISPATCH`, TTL acotado, aprobador humano obligatorio), consumo ligado al despacho, revocación que conserva la historia y decisión final sin habilitación global |
+| `company-transition.mjs` | máquina de fases (`PREPARED → PARTIALLY_AUTHORIZED → IN_PROGRESS → AWAITING_FINAL_DECISION → APPROVED`/`REJECTED`) con aristas, actores y negativas explícitas: la compuerta humana no se despacha |
 | `company-persistence.mjs` | filas persistibles (hallazgo, recuperación, decisión) sin prompts ni secretos, con evidencia obligatoria |
 | `emergency.sh` | interruptor de emergencia (archivo local + ajuste en base) |
 | `run.sh` | arranque con techo de un solo trabajo y un solo agente |

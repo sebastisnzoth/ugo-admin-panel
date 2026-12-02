@@ -14,7 +14,14 @@ const SQL = readFileSync(FILE, 'utf8')
 
 test('la migración 12 va después de las anteriores y crea lo que la etapa 12 necesita', () => {
   const files = readdirSync('hive/neon/migrations').filter(name => name.endsWith('.sql')).sort()
-  assert.equal(files.at(-1), '12_stage12_company_missions.sql')
+  // Etapa 15: la última es la 15 (autorización por tarea); la 12 sigue estando y aplicándose
+  // antes, porque la 15 la necesita.
+  assert.equal(files.at(-1), '15_stage15_task_authorization.sql')
+  assert.ok(files.includes('12_stage12_company_missions.sql'))
+  const apply = readFileSync('hive/neon/apply.sh', 'utf8')
+  const listed = [...apply.matchAll(/^\s+(\d+[a-z]?_[a-z0-9_]+\.sql)$/gm)].map(match => match[1])
+  assert.deepEqual(listed.sort(), files, 'apply.sh y el directorio deben coincidir')
+  assert.equal(listed.length, files.length)
   for (const object of ['company_missions', 'company_rotation_log', 'company_mission_decision',
     'company_findings', 'company_recovery_log']) {
     assert.match(SQL, new RegExp(`create table if not exists hive\\.${object}`), `falta ${object}`)

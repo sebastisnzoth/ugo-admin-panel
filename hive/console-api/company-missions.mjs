@@ -14,6 +14,17 @@ export const TASK_STATES = Object.freeze([
 export const DECISIONS = Object.freeze(['PENDING', 'APPROVED', 'REJECTED'])
 export const EVIDENCE_STATES = Object.freeze(['NO_EVIDENCE', 'PARTIAL_EVIDENCE', 'HAS_DELEGATED_EVIDENCE'])
 
+/** Fases de la misión (etapa 15). Una fase desconocida no se convierte en «preparada». */
+export const MISSION_PHASES = Object.freeze([
+  'PREPARED', 'PARTIALLY_AUTHORIZED', 'IN_PROGRESS', 'RECOVERING',
+  'AWAITING_FINAL_DECISION', 'APPROVED', 'REJECTED', 'REVOKED', 'BLOCKED', 'INVALID', 'UNKNOWN',
+])
+
+/** Estado de una autorización por tarea. */
+export const AUTHORIZATION_MODES = Object.freeze(['GRANTED', 'CONSUMED', 'REVOKED', 'NONE', 'UNKNOWN'])
+export const TASK_EVIDENCE_STATES = Object.freeze(['VERIFIED', 'REJECTED', 'NO_EVIDENCE', 'UNKNOWN'])
+export const AVAILABILITY_STATES = Object.freeze(['OPERATIVE', 'ROTATABLE', 'BLOCKED', 'HUMAN', 'UNKNOWN'])
+
 export class CompanyMissionsError extends Error {
   constructor(code, detail = '') {
     super(detail ? `${code}: ${detail}` : code)
@@ -46,11 +57,20 @@ export function normalizeMission(raw) {
     if (!TASK_STATES.includes(state)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `task.state:${state}`)
     const kind = String(task.kind ?? '')
     if (!['AGENT_TASK', 'HUMAN_GATE'].includes(kind)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', 'task.kind')
+    const availability = String(task.availability ?? 'UNKNOWN')
+    if (!AVAILABILITY_STATES.includes(availability)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `task.availability:${availability}`)
+    const authorizationMode = String(task.authorization_mode ?? 'NONE')
+    if (!AUTHORIZATION_MODES.includes(authorizationMode)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `task.authorization_mode:${authorizationMode}`)
+    const evidenceStatus = String(task.evidence_status ?? 'NO_EVIDENCE')
+    if (!TASK_EVIDENCE_STATES.includes(evidenceStatus)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `task.evidence_status:${evidenceStatus}`)
     return {
       task_key: String(task.task_key ?? ''),
       kind,
       agent_key: task.agent_key ?? null,
       department_id: Number.isInteger(task.department_id) ? task.department_id : null,
+      availability,
+      authorization_mode: authorizationMode,
+      evidence_status: evidenceStatus,
       job_id: task.job_id ?? null,
       state,
       attempt: Number.isInteger(task.attempt) ? task.attempt : 0,
@@ -112,10 +132,61 @@ export function normalizeMission(raw) {
     created_at: event.created_at ?? null,
   })) : []
 
+  // Fase y autorizaciones por tarea (etapa 15). Si la base es anterior, no se inventa: UNKNOWN.
+  const rawPhase = raw.phase === null || raw.phase === undefined ? 'UNKNOWN' : String(raw.phase)
+  const phase = MISSION_PHASES.includes(rawPhase) ? rawPhase : 'UNKNOWN'
+  const phaseDetail = isObject(raw.phase_detail) ? {
+    verified_tasks: Number.isInteger(raw.phase_detail.verified_tasks) ? raw.phase_detail.verified_tasks : null,
+    agent_tasks: Number.isInteger(raw.phase_detail.agent_tasks) ? raw.phase_detail.agent_tasks : null,
+    pending_authorizations: Number.isInteger(raw.phase_detail.pending_authorizations) ? raw.phase_detail.pending_authorizations : null,
+    consumed_authorizations: Number.isInteger(raw.phase_detail.consumed_authorizations) ? raw.phase_detail.consumed_authorizations : null,
+  } : null
+  const taskAuthorizations = Array.isArray(raw.task_authorizations) ? raw.task_authorizations.filter(isObject).map(entry => {
+    const mode = String(entry.mode ?? 'UNKNOWN')
+    if (!AUTHORIZATION_MODES.includes(mode)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `authorization.mode:${mode}`)
+    return {
+      authorization_id: entry.authorization_id ?? null,
+      task_key: String(entry.task_key ?? ''),
+      agent_key: String(entry.agent_key ?? ''),
+      mode,
+      scope: String(entry.scope ?? ''),
+      approved_by: entry.approved_by ?? null,
+      created_at: entry.created_at ?? null,
+      expires_at: entry.expires_at ?? null,
+      dispatch_key: entry.dispatch_key ?? null,
+      revoked_at: entry.revoked_at ?? null,
+    }
+  }) : []
+  const taskEvidence = Array.isArray(raw.task_evidence) ? raw.task_evidence.filter(isObject).map(entry => {
+    const status = String(entry.status ?? 'UNKNOWN')
+    if (!TASK_EVIDENCE_STATES.includes(status)) throw new CompanyMissionsError('COMPANY_MISSION_INVALID', `evidence.status:${status}`)
+    return {
+      task_key: String(entry.task_key ?? ''),
+      status,
+      identity_status: String(entry.identity_status ?? 'UNKNOWN'),
+      evidence_ref: String(entry.evidence_ref ?? ''),
+      evidence_hash: entry.evidence_hash ?? null,
+      authorization_id: entry.authorization_id ?? null,
+      recorded_at: entry.recorded_at ?? null,
+    }
+  }) : []
+
   return {
     version: COMPANY_MISSIONS_VERSION,
     request_id: raw.request_id,
     created_at: raw.created_at ?? null,
+    phase,
+    phase_detail: phaseDetail,
+    task_authorizations: taskAuthorizations,
+    task_evidence: taskEvidence,
+    authorization_counts: {
+      granted: taskAuthorizations.filter(entry => entry.mode === 'GRANTED').length,
+      consumed: taskAuthorizations.filter(entry => entry.mode === 'CONSUMED').length,
+      revoked: taskAuthorizations.filter(entry => entry.mode === 'REVOKED').length,
+    },
+    evidence_counts: {
+      verified: taskEvidence.filter(entry => entry.status === 'VERIFIED').length,
+    },
     prompt_excerpt: String(raw.prompt ?? ''),
     plan: {
       version: String(raw.plan?.version ?? ''),

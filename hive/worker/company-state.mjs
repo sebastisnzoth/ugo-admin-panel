@@ -109,10 +109,23 @@ export function buildCompanyView({
   const judge = summarizeEvaluations(evaluations)
   const costView = normalizeCost(costs)
 
+  // Etapa 15: un agente REGISTERED no es un bloqueo, es una rotación pendiente. La vista anterior
+  // pintaba `AGENT_REGISTERED` en `blocking`, y con eso el estado real de TEST (D9/D14 en
+  // REGISTERED) aparecía como empresa bloqueada en lugar de empresa preparada con dos rotaciones.
+  const ROTATABLE = new Set(['REGISTERED', 'CONNECTED'])
   const blocking = []
+  const rotationRequired = []
   for (const department of departments) {
+    if (department.agent_state === 'OPERATIVE') continue
+    if (ROTATABLE.has(department.agent_state)) {
+      rotationRequired.push({
+        department_id: department.id, agent_key: department.agent_key ?? null,
+        reason: 'ROTATION_REQUIRED', catalog_state: department.agent_state, activates_agent: false,
+      })
+      continue
+    }
     if (department.agent_state === 'UNKNOWN') blocking.push({ department_id: department.id, reason: 'AGENT_STATE_UNKNOWN' })
-    else if (department.agent_state !== 'OPERATIVE') blocking.push({ department_id: department.id, reason: `AGENT_${department.agent_state}` })
+    else blocking.push({ department_id: department.id, reason: department.agent_state === 'DISABLED' ? 'AGENT_DISABLED' : 'AGENT_MISSING' })
   }
   for (const item of mission?.blocking ?? []) {
     if (!blocking.some(entry => entry.reason === item.reason && entry.task_key === item.task_key)) {
@@ -158,6 +171,14 @@ export function buildCompanyView({
     })),
     costs: costView,
     blocking,
+    rotation_required: rotationRequired,
+    prepared: blocking.length === 0 && (mission?.status === 'PLAN_READY' || mission?.status === 'ROTATION_REQUIRED' || !mission),
+    preparation: {
+      all_departments_operative: departments.every(department => department.agent_state === 'OPERATIVE'),
+      departments_rotatable: rotationRequired.length,
+      departments_blocked: blocking.filter(entry => String(entry.reason).startsWith('AGENT_')).length,
+      requires_all_operative_to_prepare: false,
+    },
     // Explícito: esta vista describe; no habilita.
     grants_authorization: false,
   }

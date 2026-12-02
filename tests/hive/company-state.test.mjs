@@ -97,10 +97,13 @@ test('la cadena de supervisión se muestra completa y la compuerta humana espera
 
 test('los bloqueos se explican: agentes no operativos y compuerta humana', () => {
   const view = buildCompanyView({ snapshot: SYNTHETIC_SNAPSHOT, mission })
-  const reasons = view.blocking.map(item => `${item.department_id ?? item.task_key}:${item.reason}`)
-  assert.ok(reasons.includes('9:AGENT_REGISTERED'), reasons.join(','))
-  assert.ok(reasons.includes('14:AGENT_REGISTERED'), reasons.join(','))
-  assert.equal(reasons.some(reason => reason.includes('AGENT_NOT_OPERATIVE')), true)
+  // D9 y D14 están REGISTERED: eso es una ROTACIÓN pendiente, no un bloqueo (etapa 15).
+  const rotations = view.rotation_required.map(item => `${item.department_id}:${item.reason}`)
+  assert.ok(rotations.includes('9:ROTATION_REQUIRED'), rotations.join(','))
+  assert.ok(rotations.includes('14:ROTATION_REQUIRED'), rotations.join(','))
+  assert.equal(view.blocking.filter(item => String(item.reason).startsWith('AGENT_')).length, 0)
+  assert.equal(view.preparation.departments_rotatable >= 2, true)
+  assert.equal(view.preparation.requires_all_operative_to_prepare, false)
   assert.equal(view.mission.authorization.mode, 'PENDING')
   assert.equal(view.mission.execution_authorized, false)
 })

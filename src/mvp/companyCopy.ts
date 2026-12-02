@@ -67,6 +67,17 @@ export type CompanyCopy = {
   missionNoBlockers: string
   missionCensus: string
   missionCensusUnknown: string
+  missionPhase: string
+  missionPhaseNames: Record<string, string>
+  missionTaskAuth: string
+  missionTaskAuthShort: string
+  missionTaskEvidenceShort: string
+  missionAuthGranted: string
+  missionAuthConsumed: string
+  missionAuthRevoked: string
+  missionAuthModes: Record<string, string>
+  missionEvidenceStates: Record<string, string>
+  missionRotatable: string
 }
 
 const pt: CompanyCopy = {
@@ -131,6 +142,40 @@ const pt: CompanyCopy = {
   missionNoBlockers: 'sem bloqueios declarados',
   missionCensus: 'agentes operativos',
   missionCensusUnknown: 'censo desconhecido',
+  missionPhase: 'fase',
+  missionPhaseNames: {
+    PREPARED: 'preparada (aguardando autorização humana)',
+    PARTIALLY_AUTHORIZED: 'autorização parcial por tarefa',
+    IN_PROGRESS: 'em execução',
+    RECOVERING: 'em recuperação',
+    AWAITING_FINAL_DECISION: 'aguardando decisão humana final',
+    APPROVED: 'aprovada pela pessoa',
+    REJECTED: 'rejeitada pela pessoa',
+    REVOKED: 'autorizações revogadas',
+    BLOCKED: 'bloqueada por impedimento real',
+    INVALID: 'plano inválido',
+    UNKNOWN: 'desconhecida (a API não informou a fase)',
+  },
+  missionTaskAuth: 'autorizações por tarefa',
+  missionTaskAuthShort: 'autorização',
+  missionTaskEvidenceShort: 'evidência',
+  missionAuthGranted: 'concedidas',
+  missionAuthConsumed: 'consumidas',
+  missionAuthRevoked: 'revogadas',
+  missionAuthModes: {
+    GRANTED: 'concedida e pendente de execução',
+    CONSUMED: 'consumida em um despacho',
+    REVOKED: 'revogada',
+    NONE: 'sem autorização',
+    UNKNOWN: 'desconhecida',
+  },
+  missionEvidenceStates: {
+    VERIFIED: 'verificada',
+    REJECTED: 'rejeitada',
+    NO_EVIDENCE: 'sem evidência',
+    UNKNOWN: 'desconhecida',
+  },
+  missionRotatable: 'requer rotação do cargo operativo',
 }
 
 const es: CompanyCopy = {
@@ -195,6 +240,40 @@ const es: CompanyCopy = {
   missionNoBlockers: 'sin bloqueos declarados',
   missionCensus: 'agentes operativos',
   missionCensusUnknown: 'censo desconocido',
+  missionPhase: 'fase',
+  missionPhaseNames: {
+    PREPARED: 'preparada (esperando autorización humana)',
+    PARTIALLY_AUTHORIZED: 'autorización parcial por tarea',
+    IN_PROGRESS: 'en ejecución',
+    RECOVERING: 'en recuperación',
+    AWAITING_FINAL_DECISION: 'esperando decisión humana final',
+    APPROVED: 'aprobada por la persona',
+    REJECTED: 'rechazada por la persona',
+    REVOKED: 'autorizaciones revocadas',
+    BLOCKED: 'bloqueada por un impedimento real',
+    INVALID: 'plan inválido',
+    UNKNOWN: 'desconocida (la API no informó la fase)',
+  },
+  missionTaskAuth: 'autorizaciones por tarea',
+  missionTaskAuthShort: 'autorización',
+  missionTaskEvidenceShort: 'evidencia',
+  missionAuthGranted: 'concedidas',
+  missionAuthConsumed: 'consumidas',
+  missionAuthRevoked: 'revocadas',
+  missionAuthModes: {
+    GRANTED: 'concedida y pendiente de ejecución',
+    CONSUMED: 'consumida en un despacho',
+    REVOKED: 'revocada',
+    NONE: 'sin autorización',
+    UNKNOWN: 'desconocida',
+  },
+  missionEvidenceStates: {
+    VERIFIED: 'verificada',
+    REJECTED: 'rechazada',
+    NO_EVIDENCE: 'sin evidencia',
+    UNKNOWN: 'desconocida',
+  },
+  missionRotatable: 'requiere rotación del puesto operativo',
 }
 
 const en: CompanyCopy = {
@@ -259,6 +338,40 @@ const en: CompanyCopy = {
   missionNoBlockers: 'no declared blockers',
   missionCensus: 'operative agents',
   missionCensusUnknown: 'census unknown',
+  missionPhase: 'phase',
+  missionPhaseNames: {
+    PREPARED: 'prepared (awaiting human authorization)',
+    PARTIALLY_AUTHORIZED: 'partially authorized, task by task',
+    IN_PROGRESS: 'in progress',
+    RECOVERING: 'recovering',
+    AWAITING_FINAL_DECISION: 'awaiting the final human decision',
+    APPROVED: 'approved by a person',
+    REJECTED: 'rejected by a person',
+    REVOKED: 'authorizations revoked',
+    BLOCKED: 'blocked by a real impediment',
+    INVALID: 'invalid plan',
+    UNKNOWN: 'unknown (the API did not report a phase)',
+  },
+  missionTaskAuth: 'per-task authorizations',
+  missionTaskAuthShort: 'authorization',
+  missionTaskEvidenceShort: 'evidence',
+  missionAuthGranted: 'granted',
+  missionAuthConsumed: 'consumed',
+  missionAuthRevoked: 'revoked',
+  missionAuthModes: {
+    GRANTED: 'granted, awaiting dispatch',
+    CONSUMED: 'consumed by a dispatch',
+    REVOKED: 'revoked',
+    NONE: 'no authorization',
+    UNKNOWN: 'unknown',
+  },
+  missionEvidenceStates: {
+    VERIFIED: 'verified',
+    REJECTED: 'rejected',
+    NO_EVIDENCE: 'no evidence',
+    UNKNOWN: 'unknown',
+  },
+  missionRotatable: 'requires a rotation of the operative slot',
 }
 
 export const COMPANY_COPY: { 'pt-BR': CompanyCopy; es: CompanyCopy; en: CompanyCopy } = { 'pt-BR': pt, es, en }

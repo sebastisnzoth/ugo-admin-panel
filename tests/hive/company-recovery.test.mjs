@@ -10,17 +10,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildCompanyMission } from '../../hive/worker/company-mission.mjs'
 import { DEPARTMENTS } from '../../hive/worker/company-charter.mjs'
-import { MAX_RETRIES, classifyOutcome, planRecovery, validateRecovery } from '../../hive/worker/company-recovery.mjs'
+import {
+  CAUSES, MAX_RETRIES, classifyOutcome, identityStatusOf, planRecovery, validateRecovery,
+} from '../../hive/worker/company-recovery.mjs'
 
 const request = '33333333-3333-4333-8333-333333333333'
 const catalog = state => DEPARTMENTS.map(department => ({ agent_key: department.agent_key, department_id: department.id, state }))
 const knowledge = revision => DEPARTMENTS.map(department => ({ knowledge_key: department.profile_key, revision, department_id: department.id, kind: 'PROFILE' }))
 const mission = buildCompanyMission({ catalog: catalog('OPERATIVE'), knowledge: knowledge(1), requestId: request, prompt: 'Revisar la cadena' })
 
+// Un trabajo SUCCEEDED sólo cuenta como éxito si su delegación está verificada y su identidad
+// está acreditada: el fixture lo declara explícitamente (etapa 15).
+const VERIFIED_RESULT = { text: 'resultado', delegation: { delegation_verified: true, identity_status: 'VERIFIED' } }
 const job = (taskKey, overrides = {}) => ({
   plan_task: taskKey,
   idempotency_key: `plan:${request}:${taskKey}`,
   state: 'SUCCEEDED',
+  result: VERIFIED_RESULT,
   evidence_ref: `ev:${request}:${taskKey}`,
   ...overrides,
 })
@@ -110,7 +116,9 @@ test('nada que reanudar, trabajo en vuelo y cadena completa se declaran, no se i
 
 test('la clasificación del trabajo distingue estados y no confunde éxito con parcial', () => {
   assert.equal(classifyOutcome({}).cause, 'NOT_STARTED')
-  assert.equal(classifyOutcome({ job: { state: 'SUCCEEDED' } }).cause, 'SUCCEEDED')
+  // SUCCEEDED sin identidad acreditada NO es éxito: se clasifica aparte y no se da por bueno.
+  assert.equal(classifyOutcome({ job: { state: 'SUCCEEDED' } }).cause, 'IDENTITY_UNACCREDITED')
+  assert.equal(classifyOutcome({ job: { state: 'SUCCEEDED', result: VERIFIED_RESULT } }).cause, 'SUCCEEDED')
   assert.equal(classifyOutcome({ job: { state: 'FAILED' } }).cause, 'FAILED')
   assert.equal(classifyOutcome({ job: { state: 'FAILED', last_error: 'timed out' } }).timeout, true)
   assert.equal(classifyOutcome({ job: { state: 'UNKNOWN_STATE', result: { text: 'algo' } } }).cause, 'PARTIAL')
@@ -132,4 +140,49 @@ test('validateRecovery detecta planes de recuperación manipulados', () => {
   const silentAbort = { ...planRecovery({ mission, jobs: [job('D1_INITIAL', { state: 'FAILED' })] }), action: 'ABORT', requires_human: false }
   assert.ok(validateRecovery(silentAbort).problems.includes('ABORT_MUST_ESCALATE'))
   assert.ok(validateRecovery({ version: 'otra' }).problems.includes('RECOVERY_PLAN_INVALID'))
+})
+
+test('identidad no acreditada: captura ausente se reanuda exigiendo captura; contradicción se aborta', () => {
+  assert.deepEqual(CAUSES, ['TIMEOUT', 'PARTIAL', 'INTERRUPTED', 'FAILED', 'IDENTITY'])
+  assert.equal(identityStatusOf({ result: VERIFIED_RESULT }).status, 'VERIFIED')
+  assert.equal(identityStatusOf({ result: { text: 'x' } }).status, 'NOT_EVIDENCED')
+  assert.equal(identityStatusOf({
+    result: { text: 'x', delegation: { delegation_verified: false, identity_status: 'MISMATCH' } },
+  }).status, 'MISMATCH')
+
+  const captureMissing = planRecovery({
+    mission,
+    jobs: [job('D1_INITIAL', { result: { text: 'resultado sin delegación' } })],
+  })
+  assert.equal(captureMissing.action, 'RESUME')
+  assert.equal(captureMissing.code, 'RESUME_AFTER_IDENTITY_CAPTURE_MISSING')
+  assert.equal(captureMissing.cause, 'IDENTITY')
+  assert.equal(captureMissing.requires_human, true)
+  assert.equal(captureMissing.requires_identity_capture, true)
+  assert.equal(captureMissing.jobs_enqueued, 0)
+  assert.equal(captureMissing.inference, 0)
+  assert.deepEqual(validateRecovery(captureMissing), { ok: true, problems: [] })
+  // Una reanudación de identidad sin captura nueva no es válida.
+  assert.ok(validateRecovery({ ...captureMissing, requires_identity_capture: false }).problems.includes('IDENTITY_RESUME_WITHOUT_CAPTURE'))
+
+  const mismatch = planRecovery({
+    mission,
+    jobs: [job('D1_INITIAL', {
+      result: { text: 'x', delegation: { delegation_verified: false, identity_status: 'MISMATCH' } },
+    })],
+  })
+  assert.equal(mismatch.action, 'ABORT')
+  assert.equal(mismatch.code, 'IDENTITY_MISMATCH')
+  assert.equal(mismatch.requires_human, true)
+  assert.equal(mismatch.preserves_evidence, true)
+  assert.deepEqual(validateRecovery(mismatch), { ok: true, problems: [] })
+
+  // El segundo intento de identidad tampoco se propone.
+  const second = planRecovery({
+    mission,
+    jobs: [job('D1_INITIAL', { result: { text: 'sin delegación' } })],
+    recoveries: [{ task_key: 'D1_INITIAL', action: 'RESUMED' }],
+  })
+  assert.equal(second.action, 'ESCALATE')
+  assert.equal(second.code, 'RETRY_LIMIT')
 })
