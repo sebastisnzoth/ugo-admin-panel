@@ -68,6 +68,7 @@ MIGRATIONS=(
   11c_stage8_worker_delegation_context.sql
   11d_stage8_plan_status_predicate_fix.sql
   11e_stage8_plan_readback.sql
+  12_stage12_company_missions.sql
 )
 
 validate_migrations() {

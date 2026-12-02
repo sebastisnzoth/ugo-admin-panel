@@ -145,3 +145,19 @@
 .ugo-hive-company-blocked{color:#fecaca}
 .ugo-hive-company-blockers{margin:0;padding-left:20px;color:#fecaca;font-size:13px}
 @media(max-width:600px){.ugo-hive-company-grid{grid-template-columns:1fr}}
+
+/* Etapa 12 · misiones persistidas de la empresa. Mismo criterio que el resto de la consola:
+   el estado se escribe, no sólo se colorea; el borde izquierdo resume sin sustituir al texto. */
+.ugo-hive-company-missions{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin:.75rem 0}
+.ugo-hive-company-missions article{display:flex;flex-direction:column;gap:.25rem;padding:.6rem .7rem;border:1px solid var(--ugo-border,#333);border-left:4px solid var(--ugo-border,#333);border-radius:.4rem;background:rgba(255,255,255,.02)}
+.ugo-hive-company-missions article[data-evidence-state='HAS_DELEGATED_EVIDENCE']{border-left-color:#2e7d32}
+.ugo-hive-company-missions article[data-evidence-state='PARTIAL_EVIDENCE']{border-left-color:#b26a00}
+.ugo-hive-company-missions article[data-evidence-state='NO_EVIDENCE']{border-left-color:#555}
+.ugo-hive-company-missions strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;word-break:break-all}
+.ugo-hive-company-missions small{font-size:.75rem;line-height:1.35}
+.ugo-hive-company-mission-tasks{list-style:none;margin:.25rem 0;padding:0;display:grid;gap:.15rem;font-size:.74rem}
+.ugo-hive-company-mission-tasks li[data-task-state='SUCCEEDED']{color:#7fbf87}
+.ugo-hive-company-mission-tasks li[data-task-state='FAILED']{color:#e08b8b}
+.ugo-hive-company-mission-tasks li[data-task-state='LEASED'],.ugo-hive-company-mission-tasks li[data-task-state='RUNNING'],.ugo-hive-company-mission-tasks li[data-task-state='QUEUED']{color:#d8b060}
+.ugo-hive-company-mission-tasks li[data-task-state='NOT_DISPATCHED']{color:#9aa0a6}
+@media (max-width:720px){.ugo-hive-company-missions{grid-template-columns:1fr}}

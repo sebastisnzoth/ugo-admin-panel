@@ -42,6 +42,31 @@ export type CompanyCopy = {
   gateOff: string
   counts: string
   summary: string
+  // Etapa 12 · misiones persistidas
+  missionsTitle: string
+  missionsHint: string
+  missionsLoading: string
+  missionsNone: string
+  missionsUnavailable: string
+  missionsRefresh: string
+  missionsCount: string
+  missionExecutionGate: string
+  missionFinalGate: string
+  missionGranted: string
+  missionRevoked: string
+  missionNotGranted: string
+  missionFinalPending: string
+  missionFinalApproved: string
+  missionFinalRejected: string
+  missionTasks: string
+  missionFindings: string
+  missionRotations: string
+  missionRecovery: string
+  missionEvidence: string
+  missionBlockers: string
+  missionNoBlockers: string
+  missionCensus: string
+  missionCensusUnknown: string
 }
 
 const pt: CompanyCopy = {
@@ -82,6 +107,30 @@ const pt: CompanyCopy = {
   gateOff: 'retido',
   counts: 'departamentos · operativos · com evidência',
   summary: 'A consola lê o estado; não ativa agentes nem autoriza execução.',
+  missionsTitle: 'Missões persistidas (Neon TEST)',
+  missionsHint: 'Lidas da base com o seu token. Autorização prévia de execução e decisão humana final são duas colunas distintas e nunca se deduzem uma da outra.',
+  missionsLoading: 'Consultando missões persistidas…',
+  missionsNone: 'Nenhuma missão persistida para este Super Admin.',
+  missionsUnavailable: 'Missões não disponíveis: a API respondeu com erro e nada é preenchido por estimativa.',
+  missionsRefresh: 'Atualizar missões',
+  missionsCount: 'missões',
+  missionExecutionGate: 'autorização de execução',
+  missionFinalGate: 'decisão humana final',
+  missionGranted: 'concedida',
+  missionRevoked: 'revogada',
+  missionNotGranted: 'não concedida',
+  missionFinalPending: 'pendente',
+  missionFinalApproved: 'aprovada',
+  missionFinalRejected: 'rejeitada',
+  missionTasks: 'tarefas',
+  missionFindings: 'achados abertos',
+  missionRotations: 'rotações registadas',
+  missionRecovery: 'eventos de recuperação',
+  missionEvidence: 'evidência',
+  missionBlockers: 'bloqueios',
+  missionNoBlockers: 'sem bloqueios declarados',
+  missionCensus: 'agentes operativos',
+  missionCensusUnknown: 'censo desconhecido',
 }
 
 const es: CompanyCopy = {
@@ -122,6 +171,30 @@ const es: CompanyCopy = {
   gateOff: 'retenido',
   counts: 'departamentos · operativos · con evidencia',
   summary: 'La consola lee el estado; no activa agentes ni autoriza ejecución.',
+  missionsTitle: 'Misiones persistidas (Neon TEST)',
+  missionsHint: 'Leídas de la base con su token. La autorización previa de ejecución y la decisión humana final son dos columnas distintas y ninguna se deduce de la otra.',
+  missionsLoading: 'Consultando misiones persistidas…',
+  missionsNone: 'Ninguna misión persistida para este Super Admin.',
+  missionsUnavailable: 'Misiones no disponibles: la API respondió con error y no se rellena nada por estimación.',
+  missionsRefresh: 'Actualizar misiones',
+  missionsCount: 'misiones',
+  missionExecutionGate: 'autorización de ejecución',
+  missionFinalGate: 'decisión humana final',
+  missionGranted: 'concedida',
+  missionRevoked: 'revocada',
+  missionNotGranted: 'no concedida',
+  missionFinalPending: 'pendiente',
+  missionFinalApproved: 'aprobada',
+  missionFinalRejected: 'rechazada',
+  missionTasks: 'tareas',
+  missionFindings: 'hallazgos abiertos',
+  missionRotations: 'rotaciones registradas',
+  missionRecovery: 'eventos de recuperación',
+  missionEvidence: 'evidencia',
+  missionBlockers: 'bloqueos',
+  missionNoBlockers: 'sin bloqueos declarados',
+  missionCensus: 'agentes operativos',
+  missionCensusUnknown: 'censo desconocido',
 }
 
 const en: CompanyCopy = {
@@ -162,6 +235,30 @@ const en: CompanyCopy = {
   gateOff: 'held',
   counts: 'departments · operative · with evidence',
   summary: 'The console reads state; it does not activate agents or authorize execution.',
+  missionsTitle: 'Persisted missions (Neon TEST)',
+  missionsHint: 'Read from the database with your token. Prior execution authorization and the final human decision are two separate columns; neither is derived from the other.',
+  missionsLoading: 'Reading persisted missions…',
+  missionsNone: 'No persisted mission for this Super Admin.',
+  missionsUnavailable: 'Missions unavailable: the API returned an error and nothing is filled in by estimation.',
+  missionsRefresh: 'Refresh missions',
+  missionsCount: 'missions',
+  missionExecutionGate: 'execution authorization',
+  missionFinalGate: 'final human decision',
+  missionGranted: 'granted',
+  missionRevoked: 'revoked',
+  missionNotGranted: 'not granted',
+  missionFinalPending: 'pending',
+  missionFinalApproved: 'approved',
+  missionFinalRejected: 'rejected',
+  missionTasks: 'tasks',
+  missionFindings: 'open findings',
+  missionRotations: 'recorded rotations',
+  missionRecovery: 'recovery events',
+  missionEvidence: 'evidence',
+  missionBlockers: 'blockers',
+  missionNoBlockers: 'no declared blockers',
+  missionCensus: 'operative agents',
+  missionCensusUnknown: 'census unknown',
 }
 
 export const COMPANY_COPY: { 'pt-BR': CompanyCopy; es: CompanyCopy; en: CompanyCopy } = { 'pt-BR': pt, es, en }

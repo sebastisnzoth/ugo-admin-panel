@@ -7,6 +7,7 @@ import{planCopy,planStatusLabel}from'./hivePlanCopy'
 import{chatCopy,judgeStatusLabel,judgeSeverity,type ChatCopy}from'./hiveChatCopy'
 import{buildCompanyView}from'./companyCharter'
 import{companyCopy}from'./companyCopy'
+import{loadCompanyMissions,type CompanyMissionView}from'./companyMissions'
 import{SafeMarkdown}from'./HiveMarkdownView'
 import'./hive-console.css'
 
@@ -177,6 +178,33 @@ export function HiveConsole(){
  const refreshOrders=async()=>{try{const data=await requestOrders('GET');if(data.environment!=='TEST'||!Array.isArray(data.orders))throw new Error('INVALID');setOrders(data.orders);setOrdersReady(true);setOrderError('')}catch(e){setOrdersReady(false);setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}}
  const submitOrder=async()=>{if(orderBusy||!ordersReady||!message.trim())return;setOrderBusy(true);setOrderError('');const id=requestId||crypto.randomUUID();setRequestId(id);try{await requestOrders('POST',{request_id:id,prompt:message.trim()});setMessage('');setRequestId('');await refreshOrders();setAttempt(n=>n+1)}catch(e){setOrderError(e instanceof Error?e.message:'UNAVAILABLE')}finally{setOrderBusy(false)}}
  const[tab,setTab]=useState<Tab>('overview')
+ // ── Etapa 12 · misiones persistidas ────────────────────────────────────────────────────
+ // Una sola lectura al abrir la pestaña Empresa, sin sondeo. Si la API falla, se declara y no
+ // se muestra ninguna misión inventada.
+ const[missions,setMissions]=useState<CompanyMissionView[]|null>(null)
+ const[missionsState,setMissionsState]=useState<'IDLE'|'LOADING'|'READY'|'UNAVAILABLE'|'FORBIDDEN'>('IDLE')
+ const[missionsAttempt,setMissionsAttempt]=useState(0)
+ useEffect(()=>{
+  if(tab!=='company')return
+  let active=true
+  const load=async()=>{
+   setMissionsState('LOADING')
+   try{
+    const{data}=await supabase.auth.getSession()
+    const token=data.session?.access_token
+    if(!token){if(active)setMissionsState('FORBIDDEN');return}
+    const list=await loadCompanyMissions({token})
+    if(!active)return
+    setMissions(list);setMissionsState('READY')
+   }catch(error){
+    if(!active)return
+    const code=(error as{code?:string}).code
+    setMissions(null);setMissionsState(code==='FORBIDDEN'||code==='AUTH_REQUIRED'?'FORBIDDEN':'UNAVAILABLE')
+   }
+  }
+  void load()
+  return()=>{active=false}
+ },[tab,missionsAttempt])
  const[status,setStatus]=useState<HiveStatus|null>(null)
  const[statusError,setStatusError]=useState<''|'TIMEOUT'|'UNAVAILABLE'>('')
  const[attempt,setAttempt]=useState(0)
@@ -413,6 +441,28 @@ export function HiveConsole(){
    {company.blocking.length?<ul className="ugo-hive-company-blockers">{company.blocking.map((item,index)=><li key={item.key+':'+item.reason+':'+index}>{item.key} · {item.reason}</li>)}</ul>:<p>{co.blockingNone}</p>}
    <h3>{co.authorizationsTitle}</h3>
    <p>{company.pendingAuthorizations>0?String(company.pendingAuthorizations):co.authorizationsNone}</p>
+   <h3>{co.missionsTitle}</h3>
+   <p><small>{co.missionsHint}</small></p>
+   <button type="button" onClick={()=>setMissionsAttempt(value=>value+1)} disabled={missionsState==='LOADING'}>{co.missionsRefresh}</button>
+   {missionsState==='LOADING'?<p>{co.missionsLoading}</p>:null}
+   {missionsState==='UNAVAILABLE'?<p className="ugo-hive-company-blocked">{co.missionsUnavailable}</p>:null}
+   {missionsState==='FORBIDDEN'?<p className="ugo-hive-company-blocked">{co.missionsUnavailable}</p>:null}
+   {missionsState==='READY'&&missions&&missions.length===0?<p>{co.missionsNone}</p>:null}
+   {missionsState==='READY'&&missions&&missions.length>0?<>
+    <p><strong>{missions.length}</strong> <small>{co.missionsCount}</small></p>
+    <div className="ugo-hive-company-missions">{missions.map(item=><article key={item.request_id} data-evidence-state={item.evidence_state}>
+     <strong>{item.request_id}</strong>
+     <small>{item.created_at??co.stateUnknown} · {item.plan_status||co.stateUnknown} · {co.missionCensus}: {item.operative===null?co.missionCensusUnknown:String(item.operative)}{item.hugo_operative?'':(' · '+co.missionCensusUnknown)}</small>
+     <small>{co.missionExecutionGate}: {item.gates.execution_authorized?co.missionGranted:item.gates.execution_revoked?co.missionRevoked:co.missionNotGranted}</small>
+     <small>{co.missionFinalGate}: {item.final_decision==='APPROVED'?co.missionFinalApproved:item.final_decision==='REJECTED'?co.missionFinalRejected:co.missionFinalPending}</small>
+     <ul className="ugo-hive-company-mission-tasks">{item.tasks.map(task=><li key={task.task_key} data-task-state={task.state}>
+      {task.task_key} · {task.kind==='HUMAN_GATE'?co.stepHuman:task.agent_key} · {task.state}{task.delegation_verified?' · '+co.missionGranted:''}
+     </li>)}</ul>
+     <small>{co.missionTasks}: {item.tasks.filter(task=>task.state==='SUCCEEDED').length}/{item.tasks.filter(task=>task.kind==='AGENT_TASK').length} · {co.missionFindings}: {item.findings_open} · {co.missionRotations}: {item.rotations} · {co.missionRecovery}: {item.recoveries}</small>
+     <small>{co.missionEvidence}: {item.evidence_state}</small>
+     <small>{co.missionBlockers}: {item.blockers.length?item.blockers.join(', '):co.missionNoBlockers}</small>
+    </article>)}</div>
+   </>:null}
    <h3>{co.costsTitle}</h3>
    <p>{company.costs.state==='KNOWN'?co.costsKnown+': '+String(company.costs.spent)+' '+(company.costs.currency??''):company.costs.state==='PARTIAL'?co.costsPartial:co.costsUnknown}</p>
    <p><strong>{co.gateTitle}</strong> {company.planExecutionAuthorized?co.gateOn:co.gateOff}</p>

@@ -95,10 +95,11 @@ Reglas del trigger que no se pueden saltar:
 | `11c_stage8_worker_delegation_context.sql` | `hive.worker_plan_context(uuid,text,bigint)`: contexto ligado al trabajo reservado, al dueño del lease y a su fencing token. Revoca la firma vieja de dos argumentos. |
 | `11d_stage8_plan_status_predicate_fix.sql` | Corrige el predicado del estado del plan (`coalesce(status,'')`). Sin esto, un plan normal (sin clave `status`) hacía que el contexto devolviera `NULL` y el worker se negara siempre a delegar. |
 | `11e_stage8_plan_readback.sql` | `hive.console_list_plans(uuid)`: lectura de sólo lectura de los planes persistidos con su autorización y el estado real de cada tarea (emparejando `idempotency_key` `plan:<request>:<task>`). Revoca `PUBLIC` y concede sólo a `hive_console_ro`; no autoriza despacho. |
+| `12_stage12_company_missions.sql` | Etapa 12: misiones de empresa persistentes. Tablas de decisión final, hallazgos y recuperación; funciones de lectura acotadas al usuario (`hive.console_company_missions`), decisión humana final separada de la autorización de ejecución, y `worker_plan_context` endurecido para misiones de empresa (sin misión registrada, con decisión final o con hallazgo HIGH/BLOCKER abierto, el worker no recibe contexto). No enciende interruptores, no activa agentes, no encola y se autoverifica. |
 
 ## Uso
 
-El paquete completo son **17 archivos** (`00` … `11e`). `apply.sh` los enumera y, antes de
+El paquete completo son **18 archivos** (`00` … `12`). `apply.sh` los enumera y, antes de
 conectar, contrasta esa lista con el directorio: si se añade una migración sin enumerarla,
 aborta en vez de aplicar el paquete a medias.
 

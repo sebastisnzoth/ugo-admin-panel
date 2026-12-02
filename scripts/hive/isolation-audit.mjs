@@ -43,6 +43,9 @@ export const HIVE_CLIENT_ALLOWLIST = Object.freeze([
   // Renderizador de las respuestas de Hugo: parser propio y nodos de React. Sin red, sin
   // HTML interpretado y sin almacenamiento; sólo transforma texto que ya llegó por la API.
   'src/mvp/hiveMarkdown.ts',
+  // Cliente de las misiones persistidas: misma disciplina que `hiveConsoleApi` (una lectura,
+  // AbortSignal.timeout propio, rutas fijas sin interpolación y token de la sesión).
+  'src/mvp/companyMissions.ts',
   'src/mvp/HiveMarkdownView.tsx',
 ])
 

@@ -116,3 +116,18 @@ Host elegido y por qué: `docs/ugo-hive/TEST_HOST_EVALUATION.md`.
 Procedimiento paso a paso, condiciones del plan gratuito y reversión: `docs/ugo-hive/RENDER_DEPLOY.md`
 (blueprint en `render.yaml`). Puerta de comprobación: `npm run hive:go-live`.
 Vercel **no** sirve para este proceso (necesita `psql` y estado en memoria).
+
+## Etapa 12 · misiones persistidas
+
+| Ruta | Método | Qué hace |
+| --- | --- | --- |
+| `/api/hive/company/missions` | GET | Lista hasta 10 misiones del Super Admin del token, normalizadas y validadas. |
+| `/api/hive/company/mission` | POST | Lee **una** misión; el `request_id` viaja en el cuerpo (el endpoint no acepta query strings). |
+
+Reglas que no se relajan: autenticación y `SUPERADMIN` verificado en el servidor; origen exigido
+también en `POST`; `application/json` obligatorio; cuerpo máximo 1 KB; UUID validado antes de
+tocar la base; errores de base nunca se reflejan (`COMPANY_MISSIONS_UNAVAILABLE`); una fila con
+forma inesperada invalida la respuesta entera en vez de mostrar un estado inventado. La lectura
+usa funciones de base acotadas al usuario (`hive.console_company_*`): el rol de consola no tiene
+`SELECT` sobre las tablas. `GET /healthz` sólo anuncia `company_missions` si la migración 12 está
+aplicada en el destino.
