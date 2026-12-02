@@ -142,7 +142,58 @@ por `HTTP 0` (sin conexión), no por el producto. La corrida válida es la del o
 
 ## 8. Despliegue
 
-Un despliegue por servicio, TEST únicamente, después de CI verde: Vercel (panel) y Render
-(`ugo-hive-console-api`, que toma `hive/console-api`). El servidor cambió de `CODE_VERSION`
-(`stage15-console-v2`), así que Render debe redesplegarse para exponer `/api/hive/me`; la
-verificación de despliegue se hace con el script de la sección 7 (no con el commit).
+### Vercel (panel) — hecho y verificado
+
+El proyecto TEST no estaba desplegando el commit: la **producción** seguía apuntando a
+`dpl_5CWfcJqF7BtrdQKeaNDWirZAQGNB` (sha `eb3e306b`, anterior al paso 2) y los push de la rama sólo
+generaban *previews*. Se creó **un** despliegue de producción, TEST, con el commit de esta
+corrección:
+
+| Dato | Valor |
+|---|---|
+| Deployment | `dpl_3K1ai1jdH8b9GpDakDP1cRXofSmf` |
+| Commit | `c38b8c94` (rama `arena/2ba4dde9-ugo-admin-panel`) |
+| Estado | `READY` · `readySubstate: PROMOTED` · `target: production` |
+| Alias asignado | `https://ugo-admin-panel-public-dev-test-sebastisnzoths-projects.vercel.app` |
+| Build | `npm run build` → `dist`, 47 s, caché de rama reutilizada |
+| CI | run `46923112688` · job *TypeScript · Build · Core Lint* → **success** |
+
+El commit de documentación posterior no genera despliegue (el proyecto no auto-despliega en push),
+así que la URL estable sirve exactamente el código `c38b8c94`.
+
+### Render (`ugo-hive-console-api`) — pendiente, es del operador
+
+`hive/console-api` cambió `CODE_VERSION` a `stage15-console-v2` y añadió `/api/hive/me`. El
+servicio `srv-dc699qajnfac73e37uj0` **no admite despliegue desde este entorno** (sin credenciales
+de Render y sin egreso), y sigue vinculado a una rama antigua: el panel nuevo mostrará el aviso de
+identidad no disponible hasta que se redespliegue. Es un despliegue manual, uno solo:
+
+```
+Render Dashboard → ugo-hive-console-api (srv-dc699qajnfac73e37uj0)
+  → Settings → Branch: arena/2ba4dde9-ugo-admin-panel   (o main tras la fusión)
+  → Manual Deploy → Deploy latest commit                (una sola vez)
+```
+
+Después, `curl -s https://ugo-hive-console-api.onrender.com/healthz` debe devolver
+`code_version: stage15-console-v2`, y recién entonces el script de la sección 7 puede quedar verde.
+
+## 9. Bloqueos reales (sin maquillar)
+
+1. **Render sin desplegar**: el backend sigue en la versión anterior; `/api/hive/me` no existe
+   todavía en producción. Pendiente del despliegue manual de la sección 8.
+2. **Sin service key en Vercel TEST**: el proyecto tiene exactamente tres variables
+   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_HIVE_CONSOLE_API`) y **ninguna** es una
+   clave de servicio. Consecuencia honesta: el aviso ya no aparece al navegar ni lo ve un anónimo,
+   pero las funciones privilegiadas (crear usuario desde el panel, Gmail de Scout) seguirán
+   respondiendo 503 con el código `SERVICE_KEY_NOT_CONFIGURED` hasta que el dueño configure
+   `UGO_TEST_SUPABASE_SERVICE_ROLE_KEY` en Vercel TEST (preview + production). No se sustituye por
+   una clave pública ni se inventa un valor: es una acción del dueño del proyecto.
+3. **Verificación live**: el entorno del agente no tiene egreso a Vercel, Render ni Neon; la
+   corrida válida es la del operador con `UGO_VERIFY_JWT` (sección 7). En este entorno el script
+   informa `HTTP 0` (sin conexión), nunca un verde falso.
+4. **Sin navegador**: no se pudo abrir Chromium (Playwright bloqueado, `@sparticuz/chromium` sin
+   `libnspr4/libnss3`). El contraste se midió resolviendo la cascada real sobre el CSS construido
+   (`hive-cascade-audit`), que es lo que el navegador aplica; la confirmación visual final es del
+   operador, en 1280 px y 390 px.
+5. **Cuota del Harness consumida** y `D1_INITIAL` sin arrancar, por instrucción: el paso 3 queda
+   preparado, no iniciado.
