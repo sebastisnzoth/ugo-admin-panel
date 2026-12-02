@@ -97,7 +97,7 @@ base**: las 57 que antes se saltaban ahora se ejecutan.
 | `tests/contracts/*.test.mjs` | **1880** | **1879 pasan · 2 omitidas · 0 fallan** |
 | `npx tsc -b` | — | OK |
 | `npm run build` | — | OK |
-| `npm run lint` | — | **0 errores** (1013 avisos, los mismos de antes) |
+| `npm run lint` | — | **0 errores** (1014 avisos, los mismos de antes menos uno) |
 | `npm run audit:i18n` | — | 0 literales accionables |
 
 Nuevas suites de la etapa 12:
@@ -188,3 +188,26 @@ Aplicar la migración 12 en Neon TEST con el paquete estándar (`bash hive/neon/
 preflight incluido), ejecutar `select hive.company_stage12_verify()` y desplegar Render TEST para
 que la consola deje de responder «misiones no disponibles». Después, la decisión humana sobre D9,
 D14 y el techo de operativos: sin eso la empresa sigue **preparada**, no operando.
+
+## 13 · Registro de entrega (auditable)
+
+| Elemento | Valor |
+| --- | --- |
+| Commit de la etapa | `8b3a0f0a` (`arena/2ba4dde9-ugo-admin-panel`, sobre `0b013ac6`) |
+| CI del commit | run **46797729135** — `completed / success` |
+| Despliegue TEST | **`dpl_5qbNFmpCLPFJMM8ghth9pxst9YA1`** — estado `READY`, entorno `preview` aliasado como `staging`, commit `8b3a0f0a` |
+| URL del despliegue | `https://ugo-admin-panel-public-dev-test-4lg6ep9yf.vercel.app` |
+| Alias de rama | `https://ugo-admin-panel-public-dev-t-git-0ca00f-sebastisnzoths-projects.vercel.app` |
+| Proyecto / equipo | `prj_rFKF8tKIGT8GnreikafN9TLuTPPO` · `team_4AqtaRDo0GkMfD6Y1cj7mYA0` |
+| Despliegue previo (etapa 10) | `dpl_2xMi4pboYEMdFbuQ3re2zFKBdn81` — sigue intacto como candidato de rollback |
+
+Un solo despliegue en toda la etapa, al final y con las suites en verde. No hubo despliegue a
+producción, ni promoción de alias, ni cambio de variables de entorno.
+
+**Lo que este despliegue sí verifica**: el commit se compila en Vercel con las variables que ya
+existían (`VITE_HIVE_CONSOLE_API`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) y queda `READY`.
+
+**Lo que no verifica**: este entorno no tiene salida HTTPS hacia `*.vercel.app`, así que **no se
+inspeccionó el sitio servido**; y como el API de Render HIVE TEST no se redesplegó ni la migración
+12 está en Neon, la pestaña «Empresa» de ese despliegue debe mostrar el estado honesto
+«misiones no disponibles». La comprobación visual humana sigue pendiente y no se declara hecha.
