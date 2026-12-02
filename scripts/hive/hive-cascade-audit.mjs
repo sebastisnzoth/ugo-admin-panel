@@ -278,25 +278,57 @@ export function resolvedColor(element, rules, options) {
   return { value: null, color: null, element: null, source: 'none' }
 }
 
-/** Fondo efectivo: se apilan las capas con alfa hasta encontrar una opaca. */
+/**
+ * Fondo efectivo: se apilan las capas con alfa hasta encontrar una opaca.
+ *
+ * Los degradados no se pueden reducir a un color sin mentir, así que se devuelven sus PARADAS y el
+ * contraste se calcula contra la peor de ellas (el texto tiene que leerse sobre todo el degradado).
+ * Antes, un `background:linear-gradient(...)` se descartaba y la medición caía al blanco del
+ * `body`, que es exactamente el error que hacía pasar la barra lateral oscura por blanca.
+ */
 export function resolvedBackground(element, rules, options) {
   const layers = []
+  let gradients = []
   let node = element
   while (node && node.nodeType === 1) {
-    const found = resolveProperty(node, 'background-color', rules, options) ?? resolveProperty(node, 'background', rules, options)
+    const colorProperty = resolveProperty(node, 'background-color', rules, options)
+    const shorthand = resolveProperty(node, 'background', rules, options)
+    const image = resolveProperty(node, 'background-image', rules, options)
+    const candidate = colorProperty ?? shorthand ?? image
     node = node.parentElement
-    if (!found) continue
-    const first = String(found.value).split(/\s+/).find(token => /^#|^rgb|^var\(|^white$|^black$/.test(token))
-    const color = toColor(first ?? found.value, options?.resolveVar)
+    if (!candidate) continue
+    const raw = String(candidate.value)
+    const stops = gradientStops(raw, options?.resolveVar)
+    if (stops.length) {
+      gradients = stops
+      layers.push({ rgb: stops[0], alpha: 1, source: candidate.selector ?? 'inline', gradient: stops })
+      break
+    }
+    const first = raw.split(/\s+/).find(token => /^#|^rgb|^var\(|^white$|^black$/.test(token))
+    const color = toColor(first ?? raw, options?.resolveVar)
     if (!color) continue
-    layers.push({ ...color, source: found.selector ?? 'inline' })
+    layers.push({ ...color, source: candidate.selector ?? 'inline' })
     if (color.alpha >= 1) break
   }
   const base = [255, 255, 255]
   let rgb = base
-  for (const layer of layers.reverse()) rgb = over(layer, rgb)
+  for (const layer of layers.slice().reverse()) rgb = over(layer, rgb)
   const opaque = layers.length && layers[0].alpha >= 1 ? layers[0].rgb : rgb
-  return { rgb: opaque, layers }
+  return { rgb: opaque, layers, gradient: gradients.length ? gradients : null }
+}
+
+/** Paradas de un degradado (`linear-gradient(180deg,#10251c,#0c1f17)`), ya resueltas. */
+function gradientStops(value, resolveVar) {
+  if (!/gradient\(/i.test(value)) return []
+  const inner = value.slice(value.indexOf('(') + 1)
+  const stops = []
+  for (const token of inner.split(/,(?![^(]*\))/)) {
+    const colour = token.trim().match(/(#[0-9a-f]{3,8}|rgba?\([^)]*\)|var\([^)]*\))/i)
+    if (!colour) continue
+    const parsed = toColor(colour[1], resolveVar)
+    if (parsed && parsed.alpha >= 1) stops.push(parsed.rgb)
+  }
+  return stops
 }
 
 /** Variables CSS declaradas en :root / .ugo-hive (para resolver `var(--x)`). */
@@ -321,6 +353,20 @@ export const TARGETS = [
   { label: 'marca de cabecera', html: '<div class="ugo-hive"><header class="ugo-hive-header"><div><small>marca</small><h1>UGO Hive</h1></div></header></div>', selector: '.ugo-hive-header small' },
   { label: 'subtítulo de cabecera', html: '<div class="ugo-hive"><header class="ugo-hive-header"><div><p>centro</p></div></header></div>', selector: '.ugo-hive-header p' },
   { label: 'píldora de estado', html: '<div class="ugo-hive"><header class="ugo-hive-header"><strong class="ugo-hive-state">estado</strong></header></div>', selector: '.ugo-hive-state' },
+  // ── Shell del panel (Super Admin) ────────────────────────────────────────────────────────
+  // La consola de Hive vive aquí: si el marco no cumple AA, la pantalla no cumple AA.
+  { label: 'menú lateral · ítem', html: '<div class="ugo-admin2"><aside class="ugo-admin2-sidebar"><nav aria-label="n"><button type="button"><b>◎</b><span>Operaciones</span></button></nav></aside></div>', selector: '.ugo-admin2-sidebar nav button span' },
+  { label: 'menú lateral · ítem activo', html: '<div class="ugo-admin2"><aside class="ugo-admin2-sidebar"><nav aria-label="n"><button type="button" class="active" aria-current="page"><b>◎</b><span>Operaciones</span></button></nav></aside></div>', selector: '.ugo-admin2-sidebar nav button.active span' },
+  { label: 'menú lateral · marca', html: '<div class="ugo-admin2"><aside class="ugo-admin2-sidebar"><div class="ugo-admin2-brand"><span>U.GO</span><small>Control</small></div></aside></div>', selector: '.ugo-admin2-brand small' },
+  { label: 'menú lateral · contador', html: '<div class="ugo-admin2"><aside class="ugo-admin2-sidebar"><nav aria-label="n"><button type="button"><span>Operaciones</span><em>3</em></button></nav></aside></div>', selector: '.ugo-admin2-sidebar nav button em' },
+  { label: 'cabecera del panel', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><header><div><small>UGO · SUPER ADMIN</small><h1>Super Admin</h1></div></header></main></div>', selector: '.ugo-admin2-main>header h1' },
+  { label: 'cabecera del panel · marca', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><header><div><small>UGO · SUPER ADMIN</small><h1>Super Admin</h1></div></header></main></div>', selector: '.ugo-admin2-main>header small' },
+  { label: 'sección · título', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><div class="ugo-admin2-section-head"><div><small>OPERACIONES</small><h2>Control operativo</h2></div><span>12 activos</span></div></section></main></div>', selector: '.ugo-admin2-section-head h2' },
+  { label: 'sección · subtítulo', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><div class="ugo-admin2-section-head"><div><small>OPERACIONES</small><h2>Control</h2></div></div></section></main></div>', selector: '.ugo-admin2-section-head small' },
+  { label: 'submenú', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><div class="ugo-admin2-submenu"><button type="button" aria-pressed="false">Clientes</button><button type="button" aria-pressed="true" class="active">Proveedores</button></div></section></main></div>', selector: '.ugo-admin2-submenu button' },
+  { label: 'menú de operaciones', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><div class="ugo-admin2-operations-menu"><button type="button"><b>◈</b><span>Resumen</span><small>Estado general</small></button></div></section></main></div>', selector: '.ugo-admin2-operations-menu button small' },
+  { label: 'tarjeta de módulo', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><article class="ugo-admin2-module-card"><strong>Título</strong><p>Detalle del módulo</p></article></section></main></div>', selector: '.ugo-admin2-module-card p' },
+  { label: 'texto secundario del shell', html: '<div class="ugo-admin2"><main class="ugo-admin2-main"><section class="ugo-admin2-section"><p>Nota secundaria</p></section></main></div>', selector: '.ugo-admin2-main p' },
   { label: 'pestañas', html: '<div class="ugo-hive"><nav class="ugo-hive-tabs"><button type="button">chat</button><button type="button" aria-current="page">empresa</button></nav></div>', selector: '.ugo-hive-tabs button' },
   { label: 'pestaña activa', html: '<div class="ugo-hive"><nav class="ugo-hive-tabs"><button type="button" aria-current="page">empresa</button></nav></div>', selector: '.ugo-hive-tabs button[aria-current=page]' },
   { label: 'tarjeta de métrica', html: '<div class="ugo-hive"><div class="ugo-hive-stack"><div class="ugo-hive-cards"><article><small>cola</small><strong>0</strong><p>detalle</p></article></div></div></div>', selector: '.ugo-hive-cards strong' },
@@ -382,8 +428,11 @@ export function audit(rules, { width = 1280, theme = 'light' } = {}) {
     const text = resolvedColor(element, rules, { width, theme, resolveVar })
     const background = resolvedBackground(element, rules, { width, theme, resolveVar })
     if (!text.color || !background.rgb) { results.push({ ...target, error: 'COLOR_UNRESOLVED' }); continue }
-    const foreground = over(text.color, background.rgb)
-    const ratio = contrast(foreground, background.rgb)
+    // Con degradado, el texto tiene que leerse sobre TODAS las paradas: se informa la peor.
+    const surfaces = background.gradient?.length ? background.gradient : [background.rgb]
+    const ratios = surfaces.map(surface => contrast(over(text.color, surface), surface))
+    const ratio = Math.min(...ratios)
+    const foreground = over(text.color, surfaces[ratios.indexOf(ratio)])
     const fontSize = resolveProperty(element, 'font-size', rules, { width, theme, resolveVar })?.value ?? ''
     const weight = resolveProperty(element, 'font-weight', rules, { width, theme, resolveVar })?.value ?? ''
     const isLarge = /^(2[4-9]|[3-9]\d)px$/.test(fontSize) || (/^(1[89]|2[0-3])px$/.test(fontSize) && /^(bold|[6-9]00)$/.test(weight))
@@ -391,7 +440,7 @@ export function audit(rules, { width = 1280, theme = 'light' } = {}) {
       label: target.label,
       selector: target.selector,
       foreground: '#' + foreground.map(v => v.toString(16).padStart(2, '0')).join(''),
-      background: '#' + background.rgb.map(v => v.toString(16).padStart(2, '0')).join(''),
+      background: (surfaces.length > 1 ? 'gradiente ' : '') + surfaces.map(surface => '#' + surface.map(v => v.toString(16).padStart(2, '0')).join('')).join(' → '),
       textSource: text.selector ?? text.source ?? 'inherited',
       backgroundSource: background.layers[0]?.source ?? 'default',
       ratio: Number(ratio.toFixed(2)),

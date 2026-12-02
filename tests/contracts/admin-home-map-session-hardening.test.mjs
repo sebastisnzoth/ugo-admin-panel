@@ -26,8 +26,15 @@ test('Super Admin service rows are readable at narrow widths', async () => {
   assert.match(css, /\.ahs-service-row>b\{white-space:nowrap/)
 })
 
-test('Gmail status retries an expired Admin bearer once after role bootstrap', async () => {
+test('Gmail status retries an expired Admin bearer and is read only on the Scout screen', async () => {
   const src = await read('src/mvp/AdminPhase2.tsx')
+  // El reintento tras un 401 sigue existiendo: la sesión vencida no rompe la pantalla.
   assert.match(src, /if\(r.status===401\)r=await request\(await adminToken\(true\)\)/)
-  assert.match(src, /useEffect\(\(\)=>\{if\(adminRole\)void loadGmail\(\)\},\[adminRole,loadGmail\]\)/)
+  // La lectura de estado dejó de dispararse en cada montaje del panel (eso producía el aviso
+  // «Servicio temporalmente no disponible» en todas las pantallas, Hive incluida, cuando el
+  // servicio privilegiado de Gmail no estaba configurado). Ahora sólo corre en Scout.
+  assert.match(src, /if\(adminRole&&section==='operations'&&operationView==='scout'\)void loadGmail\(\)/)
+  assert.doesNotMatch(src, /useEffect\(\(\)=>\{if\(adminRole\)void loadGmail\(\)\}/)
+  // Un fallo de la lectura de estado no pinta un aviso global; la acción sí informa su error.
+  assert.match(src, /if\(!r\.ok\)return;/)
 })

@@ -9,7 +9,9 @@
   --ugo-color-surface-subtle:#f7f9f7;
   --ugo-color-surface-muted:#eef2ed;
   --ugo-color-text:#18211d;
-  --ugo-color-text-muted:#647269;
+  /* 4.46:1 sobre superficies `surface-low` (#edf2ed) no llega a AA: se oscurece un paso.
+     5.50:1 sobre ese gris y 6.23:1 sobre blanco. Medido con scripts/hive/hive-cascade-audit.mjs. */
+  --ugo-color-text-muted:#5f6d64;
   --ugo-color-border:#e7ece8;
   --ugo-color-border-strong:#dce4dd;
   --ugo-color-success:#197249;
