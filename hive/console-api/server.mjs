@@ -262,13 +262,18 @@ export function createHiveConsoleApi({ reader, verifyToken, clock = () => Date.n
  */
 // Generación del código de la consola. Se sube a mano cuando cambian las rutas: sirve para
 // reconciliar lo desplegado con el commit probado sin adivinar (GET /healthz).
-export const CODE_VERSION = 'stage12-console-v1'
+export const CODE_VERSION = 'stage15-console-v1'
 // Lo que ESTE despliegue puede hacer de verdad. `plan_dispatch` no está: el despacho de planes
 // sigue retenido en la base (EXECUTE revocado) hasta que el worker real, la revalidación de
 // autorización y el contexto ligado al lease estén verificados. Anunciarlo sería mentir en el
 // único endpoint que existe para reconciliar lo desplegado.
+//
+// Etapa 15: `company_mutations_owner_only` declara el segundo bloqueo real — autorizar, revocar,
+// registrar evidencia y decidir siguen reservados al dueño de la base (EXECUTE revocado a la
+// consola y al worker) hasta que la identidad del Super Admin esté validada. La consola puede LEER
+// el estado completo de la misión, pero no puede firmar nada por su cuenta.
 export const CODE_CAPABILITIES = Object.freeze(['snapshot', 'orders', 'plans', 'plan_authorization', 'company_missions'])
-export const CODE_HOLDS = Object.freeze(['plan_dispatch'])
+export const CODE_HOLDS = Object.freeze(['plan_dispatch', 'company_mutations_owner_only'])
 
 export const AUTH_MODES = Object.freeze(['user', 'allowlist', 'service'])
 

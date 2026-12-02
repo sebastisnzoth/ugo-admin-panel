@@ -111,7 +111,9 @@ test('métodos, query strings, orígenes y rutas quedan acotados', async () => {
     }
     // El despacho sigue retenido: anunciarlo sería mentir sobre lo que el despliegue puede hacer.
     assert.equal(healthBody.capabilities.includes('plan_dispatch'), false)
-    assert.deepEqual(healthBody.deployment_holds, ['plan_dispatch'])
+    // Dos bloqueos reales declarados: el despacho de planes y la firma de mutaciones de empresa
+    // (reservada al dueño hasta validar la identidad del Super Admin).
+    assert.deepEqual(healthBody.deployment_holds, ['plan_dispatch', 'company_mutations_owner_only'])
     const allowed = await fetch(`${base}/api/hive/snapshot`, { headers: { authorization: token, origin: [...ALLOWED_ORIGINS][0] } })
     assert.equal(allowed.status, 200)
     assert.equal(allowed.headers.get('access-control-allow-origin'), [...ALLOWED_ORIGINS][0])

@@ -366,7 +366,8 @@ export function HiveConsole(){
           return <div key={task.task_key} className="ugo-hive-plan-readiness-row" data-state={ready??'UNKNOWN'}>
            <span>{task.task_key} · {task.agent_key}</span>
            <small>{label}</small>
-           {/* El despacho sigue RETENIDO por decisión de producto (`deployment_holds:['plan_dispatch']`).
+           {/* El despacho sigue RETENIDO por decisión de producto (`deployment_holds:['plan_dispatch',
+               'company_mutations_owner_only']`).
                El botón existe para que el estado sea legible, pero no se puede pulsar: deshabilitarlo
                en el cliente es la segunda barrera, la primera es el 409 PLAN_DISPATCH_HELD del servidor. */}
            <button type="button" disabled={true} onClick={()=>void runPlanAction('dispatch',{request_id:plan.request_id,task_key:task.task_key})}>{copy.dispatch}</button>
@@ -441,6 +442,7 @@ export function HiveConsole(){
    {company.blocking.length?<ul className="ugo-hive-company-blockers">{company.blocking.map((item,index)=><li key={item.key+':'+item.reason+':'+index}>{item.key} · {item.reason}</li>)}</ul>:<p>{co.blockingNone}</p>}
    <h3>{co.authorizationsTitle}</h3>
    <p>{company.pendingAuthorizations>0?String(company.pendingAuthorizations):co.authorizationsNone}</p>
+   <p><small>{co.mutationsHeld}</small></p>
    <h3>{co.missionsTitle}</h3>
    <p><small>{co.missionsHint}</small></p>
    <button type="button" onClick={()=>setMissionsAttempt(value=>value+1)} disabled={missionsState==='LOADING'}>{co.missionsRefresh}</button>
