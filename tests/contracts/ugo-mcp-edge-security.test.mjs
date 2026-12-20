@@ -218,7 +218,8 @@ test('profile errors, malformed responses, inactive profiles and non-canonical r
 test('allowlist is explicit and never accepts a wildcard', () => {
   assert.deepEqual([...parseAllowedClientIds(`${CLIENT_A},${CLIENT_B}`)], [CLIENT_A, CLIENT_B])
   assert.throws(() => parseAllowedClientIds(''), UgoEdgeAuthError)
-  assert.throws(() => parseAllowedClientIds('*'), UgoEdgeAuthError)
+  assert.deepEqual([...parseAllowedClientIds('', { allowEmpty: true })], [])
+  assert.throws(() => parseAllowedClientIds('*', { allowEmpty: true }), UgoEdgeAuthError)
   assert.throws(() => parseAllowedClientIds('not-a-uuid'), UgoEdgeAuthError)
 })
 
