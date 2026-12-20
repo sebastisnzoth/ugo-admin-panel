@@ -39,7 +39,11 @@ async function main() {
   }
   const manifest = `${marker}${entries.join('\n')}\n`
   await writeFile(join(destination, 'MANIFEST.txt'), manifest)
-  const vendorRoot = dirname(destination)\n  const vendorNodeModules = join(vendorRoot, 'node_modules')\n  await rm(vendorNodeModules, { recursive: true, force: true })\n  await symlink(join(root, 'mcp/ugo-actions/node_modules'), vendorNodeModules, 'junction')\n  console.log(`Prepared ${entries.length} canonical modules in ${destination}`)
+  const vendorRoot = dirname(destination)
+  const vendorNodeModules = join(vendorRoot, 'node_modules')
+  await rm(vendorNodeModules, { recursive: true, force: true })
+  await symlink(join(root, 'mcp/ugo-actions/node_modules'), vendorNodeModules, 'junction')
+  console.log(`Prepared ${entries.length} canonical modules in ${destination}`)
   console.log('Generated vendor files are ignored; commit only the source and packaging script.')
 }
 
