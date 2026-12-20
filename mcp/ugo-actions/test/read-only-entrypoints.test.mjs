@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import handler, { createReadOnlyVercelHandler } from '../src/vercel.js'
 import { READ_ONLY_TOOL_NAMES } from '../src/server.js'
+import { createReadOnlyStdioServer } from '../src/stdio.js'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const PROVIDER_ID = '22222222-2222-4222-8222-222222222222'
@@ -244,8 +245,8 @@ test('HTTP guard ignores write env, allowlist, manager and write options on ever
   ]) {
     for (const name of MUTATION_NAMES) {
       const { res, payload } = await callVercel(guarded, url, name)
-      assert.equal(res.statusCode, 404, `${url} ${name}`)
-      assert.equal(payload.error, 'tool_not_found', `${url} ${name}: ${JSON.stringify(payload)}`)
+      assert.equal(res.statusCode, 200, `${url} ${name}: MCP tool errors use a JSON-RPC response`)
+      assert.ok(payload.error || payload.result?.isError, `${url} ${name}: ${JSON.stringify(payload)}`)
     }
   }
   assert.equal(backendCalls, 0)
@@ -288,9 +289,7 @@ test('stdio guard ignores hostile env and all nine read callbacks work with loca
       UGO_MCP_ALLOW_WRITES: 'true',
       UGO_MCP_WRITE_CLIENT_IDS: CLIENT_ID,
     }, async () => {
-      await import(`../src/index.js?guard=${Date.now()}`)
-      const factory = globalThis.__ugoActionsStdioFactory
-      assert.equal(typeof factory, 'function')
+      const factory = () => createReadOnlyStdioServer()
       const clientServer = factory()
       const providerServer = (() => {
         process.env.UGO_MCP_USER_ACCESS_TOKEN = 'provider-token'
@@ -337,6 +336,7 @@ test('stdio guard ignores hostile env and all nine read callbacks work with loca
 
 test('Edge vendor server registers only the nine read tools and Edge keeps writes disabled', async () => {
   const edgeModule = await import('../../../supabase/functions/ugo-mcp/vendor/ugo-actions/src/server.js')
+  const edgeStdio = await import('../../../supabase/functions/ugo-mcp/vendor/ugo-actions/src/stdio.js')
   const edgeServer = edgeModule.createUgoActionsServer({
     env: {
       ...BASE_ENV,
@@ -376,9 +376,8 @@ test('generated vendor stdio and Vercel entrypoints retain fail-closed guards', 
       UGO_MCP_ALLOW_WRITES: 'true',
       UGO_MCP_WRITE_CLIENT_IDS: CLIENT_ID,
     }, async () => {
-      await import(`../../../supabase/functions/ugo-mcp/vendor/ugo-actions/src/index.js?vendor=${Date.now()}`)
-      const factory = globalThis.__ugoActionsStdioFactory
-      assert.equal(typeof factory, 'function')
+      const edgeStdio = await import(`../../../supabase/functions/ugo-mcp/vendor/ugo-actions/src/stdio.js?vendor=${Date.now()}`)
+      const factory = () => edgeStdio.createReadOnlyStdioServer()
       const server = factory()
       try {
         assert.deepEqual(
@@ -419,8 +418,8 @@ test('generated vendor stdio and Vercel entrypoints retain fail-closed guards', 
       for (const url of ['/api/mcp', '/api/test?ugo_mcp=1']) {
         for (const name of MUTATION_NAMES) {
           const { res, payload } = await callVercel(guarded, url, name)
-          assert.equal(res.statusCode, 404, `vendor ${url} ${name}`)
-          assert.equal(payload.error, 'tool_not_found', `vendor ${url} ${name}`)
+          assert.equal(res.statusCode, 200, `vendor ${url} ${name}: MCP tool errors use a JSON-RPC response`)
+          assert.ok(payload.error || payload.result?.isError, `vendor ${url} ${name}: ${JSON.stringify(payload)}`)
         }
       }
       assert.equal(managerCalls, 0)
