@@ -67,3 +67,14 @@ test('provider completion hands cash close to the client',()=>{
 test('provider does not block departure due to pending payment',()=>{
  assert.doesNotMatch(source,/service\.estado==='asignado'&&state==='en_camino'&&!funded&&!cashSelected&&!paymentPreferenceSelected/)
 })
+
+test('provider availability always reconciles from a fresh profile read after the mutation',()=>{
+ const start=source.indexOf('const setOnline=async(target:boolean)')
+ const end=source.indexOf('\n const matchingReady=',start)
+ assert.ok(start>=0&&end>start,'availability handler must remain explicit')
+ const handler=source.slice(start,end)
+ assert.match(handler,/await run\(\(\)=>setProviderAvailability\(supabase,session\.user\.id,target\)/)
+ assert.match(handler,/supabase\.from\('perfiles_proveedor'\)\.select\('\*'\)\.eq\('usuario_id',session\.user\.id\)\.single\(\)/)
+ assert.match(handler,/setProvider\(data as ProviderProfileFull\)/)
+ assert.ok(handler.indexOf('await run(')<handler.indexOf("supabase.from('perfiles_proveedor')"),'fresh read must happen after availability mutation')
+})
