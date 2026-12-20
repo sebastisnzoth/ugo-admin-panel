@@ -1,0 +1,2142 @@
+AUDITORIA LOCAL ENTREGA I
+Fecha de ejecucion (UTC): 2026-12-19T20:20:26Z
+
+=== COMANDO 1 (cwd=mcp/ugo-actions): npm run check && npm test ===
+
+> ugo-actions-mcp@0.12.0 check
+> node --check src/index.js && node --check src/server.js && node --check src/chat.js && node --check src/http.js && node --check src/vercel.js && node --check src/currentJob.js && node --check src/serviceReads.js && node --check src/contextReads.js && node --check src/serviceRequests.js && node --check src/matching.js && node --check src/arrival.js && node --check src/acceptJob.js && node --check src/startRoute.js && node --check src/startWork.js && node --check src/finishWork.js && node --check src/approveWork.js && node --check src/confirmCashPayment.js && node --check src/rateService.js
+
+
+> ugo-actions-mcp@0.12.0 test
+> node --test test/*.test.mjs
+
+TAP version 13
+# Subtest: ugo_accept_job: provider acepta su oferta exacta usando el RPC canónico
+ok 1 - ugo_accept_job: provider acepta su oferta exacta usando el RPC canónico
+  ---
+  duration_ms: 3.377705
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: rechaza client role e IDs ausentes antes de mutar
+ok 2 - ugo_accept_job: rechaza client role e IDs ausentes antes de mutar
+  ---
+  duration_ms: 0.428682
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: auth.uid distinto de userId no llega al RPC
+ok 3 - ugo_accept_job: auth.uid distinto de userId no llega al RPC
+  ---
+  duration_ms: 0.44729
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: no permite aceptar oferta de otro proveedor
+ok 4 - ugo_accept_job: no permite aceptar oferta de otro proveedor
+  ---
+  duration_ms: 0.784216
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: oferta cross-service se rechaza antes del RPC
+ok 5 - ugo_accept_job: oferta cross-service se rechaza antes del RPC
+  ---
+  duration_ms: 1.225937
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: oferta expirada no se muta
+ok 6 - ugo_accept_job: oferta expirada no se muta
+  ---
+  duration_ms: 0.604603
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: servicio ya tomado deja la oportunidad unavailable
+ok 7 - ugo_accept_job: servicio ya tomado deja la oportunidad unavailable
+  ---
+  duration_ms: 1.700548
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: llamada repetida es idempotente sin repetir el RPC
+ok 8 - ugo_accept_job: llamada repetida es idempotente sin repetir el RPC
+  ---
+  duration_ms: 1.00204
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: respuesta backend para otro serviceId se rechaza
+ok 9 - ugo_accept_job: respuesta backend para otro serviceId se rechaza
+  ---
+  duration_ms: 0.843729
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: fallo de red después de commit se reconcilia por estado persistido
+ok 10 - ugo_accept_job: fallo de red después de commit se reconcilia por estado persistido
+  ---
+  duration_ms: 1.016075
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: conserva rechazo backend por deuda de 3 servicios
+ok 11 - ugo_accept_job: conserva rechazo backend por deuda de 3 servicios
+  ---
+  duration_ms: 0.798738
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: conserva rechazo backend por trabajo inmediato incompatible con agenda activa
+ok 12 - ugo_accept_job: conserva rechazo backend por trabajo inmediato incompatible con agenda activa
+  ---
+  duration_ms: 0.738683
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: un trabajo futuro válido acepta si el backend lo autoriza
+ok 13 - ugo_accept_job: un trabajo futuro válido acepta si el backend lo autoriza
+  ---
+  duration_ms: 0.557102
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: PROD queda bloqueado hasta promover deuda/agenda
+ok 14 - ugo_accept_job: PROD queda bloqueado hasta promover deuda/agenda
+  ---
+  duration_ms: 0.303027
+  type: 'test'
+  ...
+# Subtest: ugo_accept_job: offerId B nunca sustituye silenciosamente a offerId A
+ok 15 - ugo_accept_job: offerId B nunca sustituye silenciosamente a offerId A
+  ---
+  duration_ms: 0.288859
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: aprobación electrónica completa el servicio por RPC canónico
+ok 16 - ugo_approve_work: aprobación electrónica completa el servicio por RPC canónico
+  ---
+  duration_ms: 3.652838
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: efectivo aprueba trabajo pero conserva esperando_aprobacion para YA PAGUÉ
+ok 17 - ugo_approve_work: efectivo aprueba trabajo pero conserva esperando_aprobacion para YA PAGUÉ
+  ---
+  duration_ms: 0.642946
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: auth.uid distinto no llega al RPC
+ok 18 - ugo_approve_work: auth.uid distinto no llega al RPC
+  ---
+  duration_ms: 1.722837
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: provider role se rechaza antes del backend
+ok 19 - ugo_approve_work: provider role se rechaza antes del backend
+  ---
+  duration_ms: 0.578693
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra payment
+ok 20 - ugo_approve_work: rechaza input extra payment
+  ---
+  duration_ms: 0.191207
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra paymentId
+ok 21 - ugo_approve_work: rechaza input extra paymentId
+  ---
+  duration_ms: 0.095329
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra paymentMethod
+ok 22 - ugo_approve_work: rechaza input extra paymentMethod
+  ---
+  duration_ms: 0.075728
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra providerId
+ok 23 - ugo_approve_work: rechaza input extra providerId
+  ---
+  duration_ms: 0.070696
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra paid
+ok 24 - ugo_approve_work: rechaza input extra paid
+  ---
+  duration_ms: 0.363659
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra evidence
+ok 25 - ugo_approve_work: rechaza input extra evidence
+  ---
+  duration_ms: 0.280235
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra rating
+ok 26 - ugo_approve_work: rechaza input extra rating
+  ---
+  duration_ms: 0.125678
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: rechaza input extra metadata
+ok 27 - ugo_approve_work: rechaza input extra metadata
+  ---
+  duration_ms: 0.105927
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: servicio de otro cliente queda oculto y no muta
+ok 28 - ugo_approve_work: servicio de otro cliente queda oculto y no muta
+  ---
+  duration_ms: 0.520093
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: serviceId inexistente se rechaza de forma segura y no muta
+ok 29 - ugo_approve_work: serviceId inexistente se rechaza de forma segura y no muta
+  ---
+  duration_ms: 0.306457
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: efectivo ya aprobado es idempotente y no repite RPC
+ok 30 - ugo_approve_work: efectivo ya aprobado es idempotente y no repite RPC
+  ---
+  duration_ms: 0.419796
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: servicio completado no retrocede ni repite RPC
+ok 31 - ugo_approve_work: servicio completado no retrocede ni repite RPC
+  ---
+  duration_ms: 0.464524
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado borrador se rechaza sin mutar
+ok 32 - ugo_approve_work: estado borrador se rechaza sin mutar
+  ---
+  duration_ms: 0.266912
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado buscando se rechaza sin mutar
+ok 33 - ugo_approve_work: estado buscando se rechaza sin mutar
+  ---
+  duration_ms: 0.315067
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado ofrecido se rechaza sin mutar
+ok 34 - ugo_approve_work: estado ofrecido se rechaza sin mutar
+  ---
+  duration_ms: 0.247132
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado asignado se rechaza sin mutar
+ok 35 - ugo_approve_work: estado asignado se rechaza sin mutar
+  ---
+  duration_ms: 0.196894
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado en_camino se rechaza sin mutar
+ok 36 - ugo_approve_work: estado en_camino se rechaza sin mutar
+  ---
+  duration_ms: 1.097511
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado llegado se rechaza sin mutar
+ok 37 - ugo_approve_work: estado llegado se rechaza sin mutar
+  ---
+  duration_ms: 0.327053
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado en_progreso se rechaza sin mutar
+ok 38 - ugo_approve_work: estado en_progreso se rechaza sin mutar
+  ---
+  duration_ms: 0.510168
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado cancelado se rechaza sin mutar
+ok 39 - ugo_approve_work: estado cancelado se rechaza sin mutar
+  ---
+  duration_ms: 0.258025
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: estado disputado se rechaza sin mutar
+ok 40 - ugo_approve_work: estado disputado se rechaza sin mutar
+  ---
+  duration_ms: 0.194075
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: conserva rechazo exacto por falta de evidencia final
+ok 41 - ugo_approve_work: conserva rechazo exacto por falta de evidencia final
+  ---
+  duration_ms: 0.617037
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: conserva rechazo exacto si falta forma de pago confirmada
+ok 42 - ugo_approve_work: conserva rechazo exacto si falta forma de pago confirmada
+  ---
+  duration_ms: 0.573164
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: conserva rechazo exacto si el efectivo está en estado inválido
+ok 43 - ugo_approve_work: conserva rechazo exacto si el efectivo está en estado inválido
+  ---
+  duration_ms: 0.361127
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: conserva rechazo exacto si el pago electrónico no está protegido
+ok 44 - ugo_approve_work: conserva rechazo exacto si el pago electrónico no está protegido
+  ---
+  duration_ms: 0.462359
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: fallo de red después de cierre electrónico se reconcilia
+ok 45 - ugo_approve_work: fallo de red después de cierre electrónico se reconcilia
+  ---
+  duration_ms: 0.391831
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: fallo de red después de aprobación cash se reconcilia sin cerrar
+ok 46 - ugo_approve_work: fallo de red después de aprobación cash se reconcilia sin cerrar
+  ---
+  duration_ms: 0.497743
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: fallo de red sin commit no afirma éxito y conserva error original
+ok 47 - ugo_approve_work: fallo de red sin commit no afirma éxito y conserva error original
+  ---
+  duration_ms: 0.536561
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: waiting sin trabajo_aprobado_at es respuesta backend inválida
+ok 48 - ugo_approve_work: waiting sin trabajo_aprobado_at es respuesta backend inválida
+  ---
+  duration_ms: 0.508275
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+ok 49 - ugo_approve_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+  ---
+  duration_ms: 0.329368
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: respuesta backend para otro cliente se rechaza scope_mismatch
+ok 50 - ugo_approve_work: respuesta backend para otro cliente se rechaza scope_mismatch
+  ---
+  duration_ms: 0.374732
+  type: 'test'
+  ...
+# Subtest: ugo_approve_work: PROD queda bloqueado antes de mutar
+ok 51 - ugo_approve_work: PROD queda bloqueado antes de mutar
+  ---
+  duration_ms: 0.847712
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: backend-confirmed arrival is returned without model GPS fields
+ok 52 - ugo_mark_arrived: backend-confirmed arrival is returned without model GPS fields
+  ---
+  duration_ms: 2.532747
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: exactly 200m remains a backend success
+ok 53 - ugo_mark_arrived: exactly 200m remains a backend success
+  ---
+  duration_ms: 0.553878
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: outside geofence is preserved as rejected and never rewritten as success
+ok 54 - ugo_mark_arrived: outside geofence is preserved as rejected and never rewritten as success
+  ---
+  duration_ms: 0.418918
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: gps_stale remains a controlled rejection
+ok 55 - ugo_mark_arrived: gps_stale remains a controlled rejection
+  ---
+  duration_ms: 0.377711
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: gps_unavailable remains a controlled rejection
+ok 56 - ugo_mark_arrived: gps_unavailable remains a controlled rejection
+  ---
+  duration_ms: 1.338243
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: gps_inaccurate remains a controlled rejection
+ok 57 - ugo_mark_arrived: gps_inaccurate remains a controlled rejection
+  ---
+  duration_ms: 0.23126
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: client_location_unavailable remains a controlled rejection
+ok 58 - ugo_mark_arrived: client_location_unavailable remains a controlled rejection
+  ---
+  duration_ms: 0.345778
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: invalid_state remains a controlled rejection
+ok 59 - ugo_mark_arrived: invalid_state remains a controlled rejection
+  ---
+  duration_ms: 0.199955
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: duplicate command is idempotent when backend says already arrived
+ok 60 - ugo_mark_arrived: duplicate command is idempotent when backend says already arrived
+  ---
+  duration_ms: 0.45276
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: authenticated user cannot impersonate another provider
+ok 61 - ugo_mark_arrived: authenticated user cannot impersonate another provider
+  ---
+  duration_ms: 0.392379
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: provider cannot target another provider service
+ok 62 - ugo_mark_arrived: provider cannot target another provider service
+  ---
+  duration_ms: 0.343894
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: service A never calls backend with service B
+ok 63 - ugo_mark_arrived: service A never calls backend with service B
+  ---
+  duration_ms: 0.368779
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: client role and missing serviceId are rejected before backend mutation
+ok 64 - ugo_mark_arrived: client role and missing serviceId are rejected before backend mutation
+  ---
+  duration_ms: 0.355291
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: backend error is surfaced as controlled MCP error
+ok 65 - ugo_mark_arrived: backend error is surfaced as controlled MCP error
+  ---
+  duration_ms: 0.422211
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: backend response for another serviceId is rejected
+ok 66 - ugo_mark_arrived: backend response for another serviceId is rejected
+  ---
+  duration_ms: 0.281895
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: arrived response must confirm state llegado
+ok 67 - ugo_mark_arrived: arrived response must confirm state llegado
+  ---
+  duration_ms: 0.227235
+  type: 'test'
+  ...
+# Subtest: ugo_mark_arrived: PROD queda bloqueado antes de consultar servicio o mutar
+ok 68 - ugo_mark_arrived: PROD queda bloqueado antes de consultar servicio o mutar
+  ---
+  duration_ms: 0.255618
+  type: 'test'
+  ...
+# Subtest: chat read binds serviceId and uses only canonical public.mensajes
+ok 69 - chat read binds serviceId and uses only canonical public.mensajes
+  ---
+  duration_ms: 23.902495
+  type: 'test'
+  ...
+# Subtest: chat send derives sender and role from the authenticated owned service
+ok 70 - chat send derives sender and role from the authenticated owned service
+  ---
+  duration_ms: 3.205022
+  type: 'test'
+  ...
+# Subtest: chat idempotency returns the existing message without a second INSERT
+ok 71 - chat idempotency returns the existing message without a second INSERT
+  ---
+  duration_ms: 1.729122
+  type: 'test'
+  ...
+# Subtest: chat requires a stable clientMessageId before any backend mutation
+ok 72 - chat requires a stable clientMessageId before any backend mutation
+  ---
+  duration_ms: 0.595243
+  type: 'test'
+  ...
+# Subtest: chat reconciles a lost POST response with the same key and does not repeat INSERT
+ok 73 - chat reconciles a lost POST response with the same key and does not repeat INSERT
+  ---
+  duration_ms: 2.235406
+  type: 'test'
+  ...
+# Subtest: chat rejects contact details before any backend mutation
+ok 74 - chat rejects contact details before any backend mutation
+  ---
+  duration_ms: 0.363783
+  type: 'test'
+  ...
+# Subtest: chat refuses a backend row from another service
+ok 75 - chat refuses a backend row from another service
+  ---
+  duration_ms: 1.761353
+  type: 'test'
+  ...
+# Subtest: chat hides a service that is not owned by the authenticated role
+ok 76 - chat hides a service that is not owned by the authenticated role
+  ---
+  duration_ms: 0.942387
+  type: 'test'
+  ...
+# Subtest: client closure UI delegates approval and cash-paid to separate exact-service boundaries
+ok 77 - client closure UI delegates approval and cash-paid to separate exact-service boundaries
+  ---
+  duration_ms: 1.161025
+  type: 'test'
+  ...
+# Subtest: approval is client-owned and requires waiting state plus real final provider evidence
+ok 78 - approval is client-owned and requires waiting state plus real final provider evidence
+  ---
+  duration_ms: 0.354524
+  type: 'test'
+  ...
+# Subtest: electronic approval completes service and releases only a protected payment
+ok 79 - electronic approval completes service and releases only a protected payment
+  ---
+  duration_ms: 0.228215
+  type: 'test'
+  ...
+# Subtest: cash approval records work approval but intentionally does not complete the service
+ok 80 - cash approval records work approval but intentionally does not complete the service
+  ---
+  duration_ms: 0.133646
+  type: 'test'
+  ...
+# Subtest: cash YA PAGUE is the second client-owned boundary and closes idempotently
+ok 81 - cash YA PAGUE is the second client-owned boundary and closes idempotently
+  ---
+  duration_ms: 0.154896
+  type: 'test'
+  ...
+# Subtest: latest client-owned closure hardening never mutates provider protected user counters
+ok 82 - latest client-owned closure hardening never mutates provider protected user counters
+  ---
+  duration_ms: 0.13115
+  type: 'test'
+  ...
+# Subtest: multi-job cash ordering explicitly defers cash confirmation until after client approval
+ok 83 - multi-job cash ordering explicitly defers cash confirmation until after client approval
+  ---
+  duration_ms: 0.105694
+  type: 'test'
+  ...
+# Subtest: MCP plan keeps approval and cash confirmation as separate mutation boundaries
+ok 84 - MCP plan keeps approval and cash confirmation as separate mutation boundaries
+  ---
+  duration_ms: 0.240292
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: YA PAGUÉ cierra servicio cash y verifica pago liberado
+ok 85 - ugo_confirm_cash_payment: YA PAGUÉ cierra servicio cash y verifica pago liberado
+  ---
+  duration_ms: 3.980004
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: auth.uid distinto no llega al RPC
+ok 86 - ugo_confirm_cash_payment: auth.uid distinto no llega al RPC
+  ---
+  duration_ms: 0.42229
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: provider role se rechaza antes del backend
+ok 87 - ugo_confirm_cash_payment: provider role se rechaza antes del backend
+  ---
+  duration_ms: 0.593916
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra amount
+ok 88 - ugo_confirm_cash_payment: rechaza input extra amount
+  ---
+  duration_ms: 0.286925
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra paymentId
+ok 89 - ugo_confirm_cash_payment: rechaza input extra paymentId
+  ---
+  duration_ms: 0.255597
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra externalReference
+ok 90 - ugo_confirm_cash_payment: rechaza input extra externalReference
+  ---
+  duration_ms: 0.289006
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra providerId
+ok 91 - ugo_confirm_cash_payment: rechaza input extra providerId
+  ---
+  duration_ms: 0.239589
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra debt
+ok 92 - ugo_confirm_cash_payment: rechaza input extra debt
+  ---
+  duration_ms: 0.130796
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: rechaza input extra rating
+ok 93 - ugo_confirm_cash_payment: rechaza input extra rating
+  ---
+  duration_ms: 3.935803
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: servicio de otro cliente queda oculto
+ok 94 - ugo_confirm_cash_payment: servicio de otro cliente queda oculto
+  ---
+  duration_ms: 1.217662
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: exige aprobación previa del trabajo sin mutar
+ok 95 - ugo_confirm_cash_payment: exige aprobación previa del trabajo sin mutar
+  ---
+  duration_ms: 0.701709
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: pago electrónico no puede entrar al RPC cash
+ok 96 - ugo_confirm_cash_payment: pago electrónico no puede entrar al RPC cash
+  ---
+  duration_ms: 1.702698
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: estado de pago no confirmable se rechaza sin mutar
+ok 97 - ugo_confirm_cash_payment: estado de pago no confirmable se rechaza sin mutar
+  ---
+  duration_ms: 0.593156
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: cash ya cerrado es idempotente sin repetir RPC
+ok 98 - ugo_confirm_cash_payment: cash ya cerrado es idempotente sin repetir RPC
+  ---
+  duration_ms: 0.493427
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: completado electrónico no se confunde con cierre cash
+ok 99 - ugo_confirm_cash_payment: completado electrónico no se confunde con cierre cash
+  ---
+  duration_ms: 0.5328
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: falta de pago conserva rechazo exacto del backend
+ok 100 - ugo_confirm_cash_payment: falta de pago conserva rechazo exacto del backend
+  ---
+  duration_ms: 1.665019
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: fallo de red después del commit se reconcilia por servicio+pago
+ok 101 - ugo_confirm_cash_payment: fallo de red después del commit se reconcilia por servicio+pago
+  ---
+  duration_ms: 0.948366
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: respuesta backend para otro serviceId se rechaza
+ok 102 - ugo_confirm_cash_payment: respuesta backend para otro serviceId se rechaza
+  ---
+  duration_ms: 2.230194
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: respuesta backend para otro cliente se rechaza
+ok 103 - ugo_confirm_cash_payment: respuesta backend para otro cliente se rechaza
+  ---
+  duration_ms: 1.53755
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: respuesta exitosa sin persistencia de pago liberado se rechaza
+ok 104 - ugo_confirm_cash_payment: respuesta exitosa sin persistencia de pago liberado se rechaza
+  ---
+  duration_ms: 0.623997
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: payment row cross-service se rechaza scope_mismatch
+ok 105 - ugo_confirm_cash_payment: payment row cross-service se rechaza scope_mismatch
+  ---
+  duration_ms: 0.512494
+  type: 'test'
+  ...
+# Subtest: ugo_confirm_cash_payment: PROD queda bloqueado antes de mutar
+ok 106 - ugo_confirm_cash_payment: PROD queda bloqueado antes de mutar
+  ---
+  duration_ms: 0.231831
+  type: 'test'
+  ...
+# Subtest: H legacy rejects overlapping begin calls and permits one consumption
+ok 107 - H legacy rejects overlapping begin calls and permits one consumption
+  ---
+  duration_ms: 19.60584
+  type: 'test'
+  ...
+# Subtest: H legacy requires the payload to have passed its own verify hook
+ok 108 - H legacy requires the payload to have passed its own verify hook
+  ---
+  duration_ms: 4.799914
+  type: 'test'
+  ...
+# Subtest: H store operation ambiguity also blocks an older pending nonce
+ok 109 - H store operation ambiguity also blocks an older pending nonce
+  ---
+  duration_ms: 2.75537
+  type: 'test'
+  ...
+# Subtest: H store ETag conflict is not mislabeled as an ambiguous write
+ok 110 - H store ETag conflict is not mislabeled as an ambiguous write
+  ---
+  duration_ms: 1.173048
+  type: 'test'
+  ...
+# Subtest: H incomplete store manager fails before consume or business callback
+ok 111 - H incomplete store manager fails before consume or business callback
+  ---
+  duration_ms: 11.686099
+  type: 'test'
+  ...
+# Subtest: H MCP mutation without a manager fails closed
+ok 112 - H MCP mutation without a manager fails closed
+  ---
+  duration_ms: 4.287661
+  type: 'test'
+  ...
+# Subtest: H legacy manager cannot authorize a server mutation
+ok 113 - H legacy manager cannot authorize a server mutation
+  ---
+  duration_ms: 4.684467
+  type: 'test'
+  ...
+# Subtest: H claim failure prevents callback and replay does not repeat it
+ok 114 - H claim failure prevents callback and replay does not repeat it
+  ---
+  duration_ms: 7.584867
+  type: 'test'
+  ...
+# Subtest: H ambiguous callback after POST spy becomes unknown and cannot replay
+ok 115 - H ambiguous callback after POST spy becomes unknown and cannot replay
+  ---
+  duration_ms: 36.668956
+  type: 'test'
+  ...
+# Subtest: H complete failure after callback prevents a second business callback
+ok 116 - H complete failure after callback prevents a second business callback
+  ---
+  duration_ms: 10.793429
+  type: 'test'
+  ...
+# Subtest: H ambiguous consume timeout blocks callback and unknown retry
+ok 117 - H ambiguous consume timeout blocks callback and unknown retry
+  ---
+  duration_ms: 4.925654
+  type: 'test'
+  ...
+# Subtest: H successful callback runs once and replay is rejected
+ok 118 - H successful callback runs once and replay is rejected
+  ---
+  duration_ms: 9.31164
+  type: 'test'
+  ...
+# Subtest: H store manager drives claim callback complete and rejects replay
+ok 119 - H store manager drives claim callback complete and rejects replay
+  ---
+  duration_ms: 13.687056
+  type: 'test'
+  ...
+# Subtest: H HTTP mutation without an injected manager fails before backend calls
+ok 120 - H HTTP mutation without an injected manager fails before backend calls
+  ---
+  duration_ms: 30.442838
+  type: 'test'
+  ...
+# Subtest: H HTTP read-only tool remains available without a confirmation manager
+ok 121 - H HTTP read-only tool remains available without a confirmation manager
+  ---
+  duration_ms: 5.752204
+  type: 'test'
+  ...
+# Subtest: one manager enforces identity, exact arguments, expiry and one consumption
+ok 122 - one manager enforces identity, exact arguments, expiry and one consumption
+  ---
+  duration_ms: 142.605817
+  type: 'test'
+  ...
+# Subtest: independent managers with the same key do not share a valid pending confirmation
+ok 123 - independent managers with the same key do not share a valid pending confirmation
+  ---
+  duration_ms: 1.439789
+  type: 'test'
+  ...
+# Subtest: independent managers with different keys also reject the state
+ok 124 - independent managers with different keys also reject the state
+  ---
+  duration_ms: 1.174485
+  type: 'test'
+  ...
+# Subtest: local store exposes null_etag and atomic ETag compare-and-put
+ok 125 - local store exposes null_etag and atomic ETag compare-and-put
+  ---
+  duration_ms: 3.040333
+  type: 'test'
+  ...
+# Subtest: two managers share a store with the same explicit HMAC key
+ok 126 - two managers share a store with the same explicit HMAC key
+  ---
+  duration_ms: 4.502679
+  type: 'test'
+  ...
+# Subtest: manager is substitutable through only the async store contract
+ok 127 - manager is substitutable through only the async store contract
+  ---
+  duration_ms: 0.878196
+  type: 'test'
+  ...
+# Subtest: different HMAC keys and unverified payloads fail closed without writes
+ok 128 - different HMAC keys and unverified payloads fail closed without writes
+  ---
+  duration_ms: 0.94095
+  type: 'test'
+  ...
+# Subtest: concurrent consumers have exactly one winner and one business spy call
+ok 129 - concurrent consumers have exactly one winner and one business spy call
+  ---
+  duration_ms: 1.238313
+  type: 'test'
+  ...
+# Subtest: replay and old nonce are rejected after consumption and replacement
+ok 130 - replay and old nonce are rejected after consumption and replacement
+  ---
+  duration_ms: 2.969302
+  type: 'test'
+  ...
+# Subtest: modified arguments and identity are rejected before consumption
+ok 131 - modified arguments and identity are rejected before consumption
+  ---
+  duration_ms: 1.353113
+  type: 'test'
+  ...
+# Subtest: expiration rejects consumption without renewal or mutation
+ok 132 - expiration rejects consumption without renewal or mutation
+  ---
+  duration_ms: 0.79922
+  type: 'test'
+  ...
+# Subtest: stale ETag produces 412 and no business callback
+ok 133 - stale ETag produces 412 and no business callback
+  ---
+  duration_ms: 0.987396
+  type: 'test'
+  ...
+# Subtest: timeout after consumption is ambiguous and repeated confirmation cannot retry
+ok 134 - timeout after consumption is ambiguous and repeated confirmation cannot retry
+  ---
+  duration_ms: 1.357166
+  type: 'test'
+  ...
+# Subtest: timeout before consumption cannot be retried blindly
+ok 135 - timeout before consumption cannot be retried blindly
+  ---
+  duration_ms: 1.11191
+  type: 'test'
+  ...
+# Subtest: ambiguity is shared by managers using the same store object
+ok 136 - ambiguity is shared by managers using the same store object
+  ---
+  duration_ms: 0.89009
+  type: 'test'
+  ...
+# Subtest: explicit unknown reconciliation does not authorize a retry
+ok 137 - explicit unknown reconciliation does not authorize a retry
+  ---
+  duration_ms: 1.22075
+  type: 'test'
+  ...
+# Subtest: store unavailability denies verification without a local fallback
+ok 138 - store unavailability denies verification without a local fallback
+  ---
+  duration_ms: 0.48809
+  type: 'test'
+  ...
+# Subtest: failure after consumption before mutation leaves consumed/not_started
+ok 139 - failure after consumption before mutation leaves consumed/not_started
+  ---
+  duration_ms: 0.812257
+  type: 'test'
+  ...
+# Subtest: claim/complete and not-requested transitions are metadata only
+ok 140 - claim/complete and not-requested transitions are metadata only
+  ---
+  duration_ms: 1.707034
+  type: 'test'
+  ...
+# Subtest: identical consumed CAS retries preserve ETag and revision counter
+ok 141 - identical consumed CAS retries preserve ETag and revision counter
+  ---
+  duration_ms: 0.189381
+  type: 'test'
+  ...
+# Subtest: reconcile rejects a decoded payload that never passed manager verify
+ok 142 - reconcile rejects a decoded payload that never passed manager verify
+  ---
+  duration_ms: 0.364705
+  type: 'test'
+  ...
+# Subtest: store mode requires an explicit secret and persists no raw identity
+ok 143 - store mode requires an explicit secret and persists no raw identity
+  ---
+  duration_ms: 0.536729
+  type: 'test'
+  ...
+# Subtest: context input exige rol válido y limita listados
+ok 144 - context input exige rol válido y limita listados
+  ---
+  duration_ms: 2.673597
+  type: 'test'
+  ...
+# Subtest: current user devuelve sólo perfil seguro y no filtra secretos del proveedor
+ok 145 - current user devuelve sólo perfil seguro y no filtra secretos del proveedor
+  ---
+  duration_ms: 2.341585
+  type: 'test'
+  ...
+# Subtest: provider offers usa el RPC autorizado y no expone dirección exacta
+ok 146 - provider offers usa el RPC autorizado y no expone dirección exacta
+  ---
+  duration_ms: 1.130176
+  type: 'test'
+  ...
+# Subtest: provider offers rechaza una respuesta cruzada de otro proveedor
+ok 147 - provider offers rechaza una respuesta cruzada de otro proveedor
+  ---
+  duration_ms: 0.840527
+  type: 'test'
+  ...
+# Subtest: saved places aplica ownership explícito del cliente y conserva sus coordenadas
+ok 148 - saved places aplica ownership explícito del cliente y conserva sus coordenadas
+  ---
+  duration_ms: 0.852949
+  type: 'test'
+  ...
+# Subtest: job history usa ownership distinto para cliente y proveedor
+ok 149 - job history usa ownership distinto para cliente y proveedor
+  ---
+  duration_ms: 1.147499
+  type: 'test'
+  ...
+# Subtest: saved places y history rechazan respuestas con ownership ausente o cruzada
+ok 150 - saved places y history rechazan respuestas con ownership ausente o cruzada
+  ---
+  duration_ms: 1.899223
+  type: 'test'
+  ...
+# Subtest: identidad autenticada distinta corta antes de leer recursos
+ok 151 - identidad autenticada distinta corta antes de leer recursos
+  ---
+  duration_ms: 0.613152
+  type: 'test'
+  ...
+# Subtest: servicio existente: cliente obtiene sólo el servicio autorizado
+ok 152 - servicio existente: cliente obtiene sólo el servicio autorizado
+  ---
+  duration_ms: 4.780203
+  type: 'test'
+  ...
+# Subtest: current job rechaza una respuesta cruzada aunque la query tuviera ownership
+ok 153 - current job rechaza una respuesta cruzada aunque la query tuviera ownership
+  ---
+  duration_ms: 0.998732
+  type: 'test'
+  ...
+# Subtest: usuario sin servicio activo devuelve none como resultado válido
+ok 154 - usuario sin servicio activo devuelve none como resultado válido
+  ---
+  duration_ms: 1.319014
+  type: 'test'
+  ...
+# Subtest: usuario solicitado debe coincidir con la identidad autenticada
+ok 155 - usuario solicitado debe coincidir con la identidad autenticada
+  ---
+  duration_ms: 0.302588
+  type: 'test'
+  ...
+# Subtest: aislamiento por serviceId: nunca elige otro servicio cuando se pide uno exacto
+ok 156 - aislamiento por serviceId: nunca elige otro servicio cuando se pide uno exacto
+  ---
+  duration_ms: 0.670876
+  type: 'test'
+  ...
+# Subtest: cliente y proveedor usan filtros de ownership diferentes y rol real
+ok 157 - cliente y proveedor usan filtros de ownership diferentes y rol real
+  ---
+  duration_ms: 0.784744
+  type: 'test'
+  ...
+# Subtest: rol declarado debe coincidir con el perfil real
+ok 158 - rol declarado debe coincidir con el perfil real
+  ---
+  duration_ms: 1.2493
+  type: 'test'
+  ...
+# Subtest: más de un servicio activo no se resuelve por una variable global
+ok 159 - más de un servicio activo no se resuelve por una variable global
+  ---
+  duration_ms: 0.697772
+  type: 'test'
+  ...
+# Subtest: error de backend se devuelve como error controlado
+ok 160 - error de backend se devuelve como error controlado
+  ---
+  duration_ms: 0.815062
+  type: 'test'
+  ...
+# Subtest: parámetros inválidos son rechazados antes de contactar el backend
+ok 161 - parámetros inválidos son rechazados antes de contactar el backend
+  ---
+  duration_ms: 0.419771
+  type: 'test'
+  ...
+# Subtest: configuración exige ref esperado, hostname exacto, HTTPS y TEST
+ok 162 - configuración exige ref esperado, hostname exacto, HTTPS y TEST
+  ---
+  duration_ms: 0.468176
+  type: 'test'
+  ...
+# Subtest: localhost es una excepción local explícita y no cambia el proyecto lógico
+ok 163 - localhost es una excepción local explícita y no cambia el proyecto lógico
+  ---
+  duration_ms: 0.513039
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: provider válido finaliza en_progreso -> esperando_aprobacion por RPC canónico
+ok 164 - ugo_finish_work: provider válido finaliza en_progreso -> esperando_aprobacion por RPC canónico
+  ---
+  duration_ms: 3.635917
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: auth.uid distinto no llega al RPC
+ok 165 - ugo_finish_work: auth.uid distinto no llega al RPC
+  ---
+  duration_ms: 0.319058
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: client role se rechaza antes del backend
+ok 166 - ugo_finish_work: client role se rechaza antes del backend
+  ---
+  duration_ms: 0.538147
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: rechaza input extra storage_path
+ok 167 - ugo_finish_work: rechaza input extra storage_path
+  ---
+  duration_ms: 0.300676
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: rechaza input extra photo
+ok 168 - ugo_finish_work: rechaza input extra photo
+  ---
+  duration_ms: 0.346014
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: rechaza input extra evidence
+ok 169 - ugo_finish_work: rechaza input extra evidence
+  ---
+  duration_ms: 0.206381
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: servicio de otro proveedor queda oculto y no muta
+ok 170 - ugo_finish_work: servicio de otro proveedor queda oculto y no muta
+  ---
+  duration_ms: 0.9041
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: serviceId inexistente se rechaza sin filtrar existencia
+ok 171 - ugo_finish_work: serviceId inexistente se rechaza sin filtrar existencia
+  ---
+  duration_ms: 1.763391
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: ya esperando_aprobacion es idempotente y no repite RPC
+ok 172 - ugo_finish_work: ya esperando_aprobacion es idempotente y no repite RPC
+  ---
+  duration_ms: 0.654049
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: completado se informa already_advanced sin retroceder
+ok 173 - ugo_finish_work: completado se informa already_advanced sin retroceder
+  ---
+  duration_ms: 0.683722
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado borrador se rechaza sin mutar
+ok 174 - ugo_finish_work: estado borrador se rechaza sin mutar
+  ---
+  duration_ms: 0.504124
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado buscando se rechaza sin mutar
+ok 175 - ugo_finish_work: estado buscando se rechaza sin mutar
+  ---
+  duration_ms: 0.316472
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado ofrecido se rechaza sin mutar
+ok 176 - ugo_finish_work: estado ofrecido se rechaza sin mutar
+  ---
+  duration_ms: 0.242731
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado asignado se rechaza sin mutar
+ok 177 - ugo_finish_work: estado asignado se rechaza sin mutar
+  ---
+  duration_ms: 0.291842
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado en_camino se rechaza sin mutar
+ok 178 - ugo_finish_work: estado en_camino se rechaza sin mutar
+  ---
+  duration_ms: 0.27251
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado llegado se rechaza sin mutar
+ok 179 - ugo_finish_work: estado llegado se rechaza sin mutar
+  ---
+  duration_ms: 0.289002
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado cancelado se rechaza sin mutar
+ok 180 - ugo_finish_work: estado cancelado se rechaza sin mutar
+  ---
+  duration_ms: 0.291285
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: estado disputado se rechaza sin mutar
+ok 181 - ugo_finish_work: estado disputado se rechaza sin mutar
+  ---
+  duration_ms: 0.340498
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: conserva rechazo exacto por falta de evidencia final
+ok 182 - ugo_finish_work: conserva rechazo exacto por falta de evidencia final
+  ---
+  duration_ms: 0.638492
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: fallo de red después de commit a esperando_aprobacion se reconcilia
+ok 183 - ugo_finish_work: fallo de red después de commit a esperando_aprobacion se reconcilia
+  ---
+  duration_ms: 1.927341
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: fallo ambiguo con servicio ya completado se reconcilia sin retroceder
+ok 184 - ugo_finish_work: fallo ambiguo con servicio ya completado se reconcilia sin retroceder
+  ---
+  duration_ms: 0.602109
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+ok 185 - ugo_finish_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+  ---
+  duration_ms: 0.375714
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: respuesta backend para otro proveedor se rechaza scope_mismatch
+ok 186 - ugo_finish_work: respuesta backend para otro proveedor se rechaza scope_mismatch
+  ---
+  duration_ms: 0.455685
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: siempre envía esperando_aprobacion y el serviceId solicitado
+ok 187 - ugo_finish_work: siempre envía esperando_aprobacion y el serviceId solicitado
+  ---
+  duration_ms: 0.328819
+  type: 'test'
+  ...
+# Subtest: ugo_finish_work: PROD queda bloqueado antes de mutar
+ok 188 - ugo_finish_work: PROD queda bloqueado antes de mutar
+  ---
+  duration_ms: 0.420031
+  type: 'test'
+  ...
+# Subtest: HTTP exposes canonical service chat read tool and no mutations by default
+ok 189 - HTTP exposes canonical service chat read tool and no mutations by default
+  ---
+  duration_ms: 60.548621
+  type: 'test'
+  ...
+# Subtest: HTTP writes require both server opt-in and exact OAuth client allowlist
+ok 190 - HTTP writes require both server opt-in and exact OAuth client allowlist
+  ---
+  duration_ms: 21.361681
+  type: 'test'
+  ...
+# Subtest: HTTP write opt-in fails closed without a valid client allowlist
+ok 191 - HTTP write opt-in fails closed without a valid client allowlist
+  ---
+  duration_ms: 0.81998
+  type: 'test'
+  ...
+# Subtest: bearer verification validates Auth user, OAuth claims and active grant
+ok 192 - bearer verification validates Auth user, OAuth claims and active grant
+  ---
+  duration_ms: 2.347245
+  type: 'test'
+  ...
+# Subtest: revoked grant is rejected even when the JWT is unexpired
+ok 193 - revoked grant is rejected even when the JWT is unexpired
+  ---
+  duration_ms: 1.10393
+  type: 'test'
+  ...
+# Subtest: OAuth tokens without a session, client or with another issuer are rejected
+ok 194 - OAuth tokens without a session, client or with another issuer are rejected
+  ---
+  duration_ms: 2.527625
+  type: 'test'
+  ...
+# Subtest: only Supabase standard OIDC scopes are accepted; custom database scopes fail closed
+ok 195 - only Supabase standard OIDC scopes are accepted; custom database scopes fail closed
+  ---
+  duration_ms: 0.848421
+  type: 'test'
+  ...
+# Subtest: service_role credentials and non-HTTPS public requests fail closed
+ok 196 - service_role credentials and non-HTTPS public requests fail closed
+  ---
+  duration_ms: 1.657436
+  type: 'test'
+  ...
+# Subtest: production Supabase target is rejected before any network call
+ok 197 - production Supabase target is rejected before any network call
+  ---
+  duration_ms: 0.688707
+  type: 'test'
+  ...
+# Subtest: HTTP requires the expected ref and rejects malicious hostname suffixes
+ok 198 - HTTP requires the expected ref and rejects malicious hostname suffixes
+  ---
+  duration_ms: 0.579198
+  type: 'test'
+  ...
+# Subtest: HTTP loopback requires an explicit local opt-in and keeps TEST identity
+ok 199 - HTTP loopback requires an explicit local opt-in and keeps TEST identity
+  ---
+  duration_ms: 0.254112
+  type: 'test'
+  ...
+# Subtest: missing bearer returns a discovery challenge without calling Auth
+ok 200 - missing bearer returns a discovery challenge without calling Auth
+  ---
+  duration_ms: 0.759098
+  type: 'test'
+  ...
+# Subtest: HTTP rejects a revoked grant before dispatching an MCP tool
+ok 201 - HTTP rejects a revoked grant before dispatching an MCP tool
+  ---
+  duration_ms: 1.407872
+  type: 'test'
+  ...
+# Subtest: discovery rejects a non-MCP resource path and incomplete configuration fails closed
+ok 202 - discovery rejects a non-MCP resource path and incomplete configuration fails closed
+  ---
+  duration_ms: 0.725403
+  type: 'test'
+  ...
+# Subtest: metadata uses the configured resource and rejects an untrusted host
+ok 203 - metadata uses the configured resource and rejects an untrusted host
+  ---
+  duration_ms: 1.472805
+  type: 'test'
+  ...
+# Subtest: exact allowed hosts derive discovery only when no resource is configured
+ok 204 - exact allowed hosts derive discovery only when no resource is configured
+  ---
+  duration_ms: 2.176673
+  type: 'test'
+  ...
+# Subtest: standard OAuth discovery exposes PKCE S256 and the protected resource metadata URL
+ok 205 - standard OAuth discovery exposes PKCE S256 and the protected resource metadata URL
+  ---
+  duration_ms: 2.512383
+  type: 'test'
+  ...
+# Subtest: HTTP mutations fail closed when the client cannot elicit confirmation
+ok 206 - HTTP mutations fail closed when the client cannot elicit confirmation
+  ---
+  duration_ms: 15.082919
+  type: 'test'
+  ...
+# Subtest: HTTP tools receive resolved TEST config and the injected Auth fetch
+ok 207 - HTTP tools receive resolved TEST config and the injected Auth fetch
+  ---
+  duration_ms: 7.166605
+  type: 'test'
+  ...
+# Subtest: HTTP adapter rejects cross-origin browser calls unless explicitly allowed
+ok 208 - HTTP adapter rejects cross-origin browser calls unless explicitly allowed
+  ---
+  duration_ms: 1.368939
+  type: 'test'
+  ...
+# Subtest: HTTP modern confirmation survives one-shot requests and rejects forged/replayed state
+ok 209 - HTTP modern confirmation survives one-shot requests and rejects forged/replayed state
+  ---
+  duration_ms: 89.983969
+  type: 'test'
+  ...
+# Subtest: allowed browser origins receive exact CORS headers and preflight without a bearer
+ok 210 - allowed browser origins receive exact CORS headers and preflight without a bearer
+  ---
+  duration_ms: 1.25836
+  type: 'test'
+  ...
+# Subtest: inicia matching canónico y devuelve sólo campos sanitizados
+ok 211 - inicia matching canónico y devuelve sólo campos sanitizados
+  ---
+  duration_ms: 4.201267
+  type: 'test'
+  ...
+# Subtest: guarda coordenadas con el RPC canónico cuando la ubicación falta
+ok 212 - guarda coordenadas con el RPC canónico cuando la ubicación falta
+  ---
+  duration_ms: 1.402113
+  type: 'test'
+  ...
+# Subtest: exige ubicación antes de iniciar matching y rechaza campos arbitrarios
+ok 213 - exige ubicación antes de iniciar matching y rechaza campos arbitrarios
+  ---
+  duration_ms: 1.073947
+  type: 'test'
+  ...
+# Subtest: usa matching dirigido sólo con providerId explícito y valida scope
+ok 214 - usa matching dirigido sólo con providerId explícito y valida scope
+  ---
+  duration_ms: 0.889093
+  type: 'test'
+  ...
+# Subtest: rechaza una respuesta de matching para otro serviceId
+ok 215 - rechaza una respuesta de matching para otro serviceId
+  ---
+  duration_ms: 1.892008
+  type: 'test'
+  ...
+# Subtest: reutiliza ofertas persistentes al repetir matching ya ofrecido
+ok 216 - reutiliza ofertas persistentes al repetir matching ya ofrecido
+  ---
+  duration_ms: 0.94787
+  type: 'test'
+  ...
+# Subtest: reconcilia un RPC perdido sólo con ofertas persistentes confirmadas
+ok 217 - reconcilia un RPC perdido sólo con ofertas persistentes confirmadas
+  ---
+  duration_ms: 0.860976
+  type: 'test'
+  ...
+# Subtest: no afirma offering si el RPC falló y no hay ofertas pendientes
+ok 218 - no afirma offering si el RPC falló y no hay ofertas pendientes
+  ---
+  duration_ms: 0.618653
+  type: 'test'
+  ...
+# Subtest: no ejecuta matching con rol/identidad inválida ni en proyecto no TEST
+ok 219 - no ejecuta matching con rol/identidad inválida ni en proyecto no TEST
+  ---
+  duration_ms: 0.924511
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: cliente califica proveedor con IDs derivados del servicio
+ok 220 - ugo_rate_service: cliente califica proveedor con IDs derivados del servicio
+  ---
+  duration_ms: 6.063994
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: proveedor califica cliente con autor derivado
+ok 221 - ugo_rate_service: proveedor califica cliente con autor derivado
+  ---
+  duration_ms: 0.89044
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: auth.uid distinto no inserta
+ok 222 - ugo_rate_service: auth.uid distinto no inserta
+  ---
+  duration_ms: 0.374715
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: ownership del rol oculta servicios ajenos
+ok 223 - ugo_rate_service: ownership del rol oculta servicios ajenos
+  ---
+  duration_ms: 1.536352
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: sólo admite servicios completados
+ok 224 - ugo_rate_service: sólo admite servicios completados
+  ---
+  duration_ms: 0.569681
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: servicio sin contraparte se rechaza
+ok 225 - ugo_rate_service: servicio sin contraparte se rechaza
+  ---
+  duration_ms: 0.739785
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: score inválido 0 se rechaza
+ok 226 - ugo_rate_service: score inválido 0 se rechaza
+  ---
+  duration_ms: 0.217919
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: score inválido 6 se rechaza
+ok 227 - ugo_rate_service: score inválido 6 se rechaza
+  ---
+  duration_ms: 0.082538
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: score inválido 2.5 se rechaza
+ok 228 - ugo_rate_service: score inválido 2.5 se rechaza
+  ---
+  duration_ms: 0.2269
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: score inválido 5 se rechaza
+ok 229 - ugo_rate_service: score inválido 5 se rechaza
+  ---
+  duration_ms: 0.328313
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: score inválido null se rechaza
+ok 230 - ugo_rate_service: score inválido null se rechaza
+  ---
+  duration_ms: 0.118091
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: comentario se limita a 500 caracteres
+ok 231 - ugo_rate_service: comentario se limita a 500 caracteres
+  ---
+  duration_ms: 0.136512
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rechaza target extra clienteId
+ok 232 - ugo_rate_service: rechaza target extra clienteId
+  ---
+  duration_ms: 0.099283
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rechaza target extra proveedorId
+ok 233 - ugo_rate_service: rechaza target extra proveedorId
+  ---
+  duration_ms: 0.142701
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rechaza target extra autor_tipo
+ok 234 - ugo_rate_service: rechaza target extra autor_tipo
+  ---
+  duration_ms: 0.066037
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rechaza target extra targetUserId
+ok 235 - ugo_rate_service: rechaza target extra targetUserId
+  ---
+  duration_ms: 0.053448
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rechaza target extra karma
+ok 236 - ugo_rate_service: rechaza target extra karma
+  ---
+  duration_ms: 0.127272
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rating idéntico existente es idempotente
+ok 237 - ugo_rate_service: rating idéntico existente es idempotente
+  ---
+  duration_ms: 0.593423
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: rating existente diferente nunca se sobreescribe
+ok 238 - ugo_rate_service: rating existente diferente nunca se sobreescribe
+  ---
+  duration_ms: 0.469157
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: fallo de red después del insert se reconcilia
+ok 239 - ugo_rate_service: fallo de red después del insert se reconcilia
+  ---
+  duration_ms: 0.628103
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: duplicate backend con rating persistido idéntico se reconcilia
+ok 240 - ugo_rate_service: duplicate backend con rating persistido idéntico se reconcilia
+  ---
+  duration_ms: 0.64107
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: respuesta insert cross-service se rechaza
+ok 241 - ugo_rate_service: respuesta insert cross-service se rechaza
+  ---
+  duration_ms: 1.957514
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: respuesta insert con autor equivocado se rechaza
+ok 242 - ugo_rate_service: respuesta insert con autor equivocado se rechaza
+  ---
+  duration_ms: 1.237093
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: éxito sin prueba persistida se rechaza
+ok 243 - ugo_rate_service: éxito sin prueba persistida se rechaza
+  ---
+  duration_ms: 0.68773
+  type: 'test'
+  ...
+# Subtest: ugo_rate_service: PROD queda bloqueado antes de insertar
+ok 244 - ugo_rate_service: PROD queda bloqueado antes de insertar
+  ---
+  duration_ms: 0.231652
+  type: 'test'
+  ...
+# Subtest: forged inputResponses never reaches a mutation; authentic state does
+ok 245 - forged inputResponses never reaches a mutation; authentic state does
+  ---
+  duration_ms: 42.321539
+  type: 'test'
+  ...
+# Subtest: confirmation is bound to principal, exact input, decline and invalid responses
+ok 246 - confirmation is bound to principal, exact input, decline and invalid responses
+  ---
+  duration_ms: 9.643856
+  type: 'test'
+  ...
+# Subtest: MCP factory is read-only by default and writes require explicit opt-in
+ok 247 - MCP factory is read-only by default and writes require explicit opt-in
+  ---
+  duration_ms: 7.71775
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: cliente propietario obtiene sólo el serviceId exacto
+ok 248 - ugo_get_service: cliente propietario obtiene sólo el serviceId exacto
+  ---
+  duration_ms: 3.562815
+  type: 'test'
+  ...
+# Subtest: readOwnedService rechaza una respuesta que no coincide con la ownership consultada
+ok 249 - readOwnedService rechaza una respuesta que no coincide con la ownership consultada
+  ---
+  duration_ms: 0.67715
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: proveedor asignado obtiene su servicio
+ok 250 - ugo_get_service: proveedor asignado obtiene su servicio
+  ---
+  duration_ms: 1.484067
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: usuario autenticado ajeno no puede suplantar userId
+ok 251 - ugo_get_service: usuario autenticado ajeno no puede suplantar userId
+  ---
+  duration_ms: 0.76321
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: rol declarado incorrecto es rechazado
+ok 252 - ugo_get_service: rol declarado incorrecto es rechazado
+  ---
+  duration_ms: 1.014375
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: serviceId inexistente devuelve not_found_or_unauthorized
+ok 253 - ugo_get_service: serviceId inexistente devuelve not_found_or_unauthorized
+  ---
+  duration_ms: 1.540154
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: serviceId de otro cliente no filtra hacia otro pedido
+ok 254 - ugo_get_service: serviceId de otro cliente no filtra hacia otro pedido
+  ---
+  duration_ms: 0.535365
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: serviceId obligatorio y UUID válido
+ok 255 - ugo_get_service: serviceId obligatorio y UUID válido
+  ---
+  duration_ms: 0.22591
+  type: 'test'
+  ...
+# Subtest: ugo_get_service: backend error es controlado
+ok 256 - ugo_get_service: backend error es controlado
+  ---
+  duration_ms: 0.696133
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: cliente obtiene GPS fresco sólo de su proveedor
+ok 257 - ugo_get_provider_location: cliente obtiene GPS fresco sólo de su proveedor
+  ---
+  duration_ms: 0.943321
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: proveedor puede leer su tracking para ese serviceId
+ok 258 - ugo_get_provider_location: proveedor puede leer su tracking para ese serviceId
+  ---
+  duration_ms: 0.463038
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: usuario ajeno no llega al RPC
+ok 259 - ugo_get_provider_location: usuario ajeno no llega al RPC
+  ---
+  duration_ms: 0.329999
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: serviceId equivocado no usa proveedor de otro servicio
+ok 260 - ugo_get_provider_location: serviceId equivocado no usa proveedor de otro servicio
+  ---
+  duration_ms: 0.493285
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: proveedor no asignado devuelve unavailable sin RPC
+ok 261 - ugo_get_provider_location: proveedor no asignado devuelve unavailable sin RPC
+  ---
+  duration_ms: 0.344749
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: lat/lng null son unavailable
+ok 262 - ugo_get_provider_location: lat/lng null son unavailable
+  ---
+  duration_ms: 0.327276
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: 0,0 nunca es una posición válida
+ok 263 - ugo_get_provider_location: 0,0 nunca es una posición válida
+  ---
+  duration_ms: 0.337489
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: coordenadas fuera de rango son unavailable
+ok 264 - ugo_get_provider_location: coordenadas fuera de rango son unavailable
+  ---
+  duration_ms: 0.275236
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: posición vieja queda marcada stale
+ok 265 - ugo_get_provider_location: posición vieja queda marcada stale
+  ---
+  duration_ms: 0.530129
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: respuesta RPC de otro proveedor se rechaza
+ok 266 - ugo_get_provider_location: respuesta RPC de otro proveedor se rechaza
+  ---
+  duration_ms: 0.47002
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: tracking sin serviceId o proveedor fail closed
+ok 267 - ugo_get_provider_location: tracking sin serviceId o proveedor fail closed
+  ---
+  duration_ms: 1.958667
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: backend RPC error es controlado
+ok 268 - ugo_get_provider_location: backend RPC error es controlado
+  ---
+  duration_ms: 0.741458
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: no existe fallback a current job sin serviceId
+ok 269 - ugo_get_provider_location: no existe fallback a current job sin serviceId
+  ---
+  duration_ms: 0.141915
+  type: 'test'
+  ...
+# Subtest: ugo_get_provider_location: RPC response from another serviceId is rejected even for the same provider
+ok 270 - ugo_get_provider_location: RPC response from another serviceId is rejected even for the same provider
+  ---
+  duration_ms: 0.508736
+  type: 'test'
+  ...
+# Subtest: crea una solicitud propia con campos fijos y requestId idempotente
+ok 271 - crea una solicitud propia con campos fijos y requestId idempotente
+  ---
+  duration_ms: 4.503257
+  type: 'test'
+  ...
+# Subtest: reutiliza el servicio existente para el mismo requestId
+ok 272 - reutiliza el servicio existente para el mismo requestId
+  ---
+  duration_ms: 0.878751
+  type: 'test'
+  ...
+# Subtest: no permite crear con otra identidad o con campos de pago/transición
+ok 273 - no permite crear con otra identidad o con campos de pago/transición
+  ---
+  duration_ms: 0.945229
+  type: 'test'
+  ...
+# Subtest: rechaza una respuesta de inserción para otro cliente
+ok 274 - rechaza una respuesta de inserción para otro cliente
+  ---
+  duration_ms: 1.044908
+  type: 'test'
+  ...
+# Subtest: rechaza respuestas vacías o incompletas en lugar de inventar una solicitud
+ok 275 - rechaza respuestas vacías o incompletas en lugar de inventar una solicitud
+  ---
+  duration_ms: 2.465476
+  type: 'test'
+  ...
+# Subtest: reconcilía una respuesta incompleta sólo con una fila propia persistida
+ok 276 - reconcilía una respuesta incompleta sólo con una fila propia persistida
+  ---
+  duration_ms: 0.773007
+  type: 'test'
+  ...
+# Subtest: rechaza ambigüedad de requestId sin elegir la primera fila
+ok 277 - rechaza ambigüedad de requestId sin elegir la primera fila
+  ---
+  duration_ms: 0.606506
+  type: 'test'
+  ...
+# Subtest: bloquea cualquier proyecto que no sea TEST antes de hacer requests
+ok 278 - bloquea cualquier proyecto que no sea TEST antes de hacer requests
+  ---
+  duration_ms: 0.436255
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: provider válido inicia asignado -> en_camino por RPC canónico
+ok 279 - ugo_start_route: provider válido inicia asignado -> en_camino por RPC canónico
+  ---
+  duration_ms: 3.217125
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: auth.uid distinto no llega al RPC
+ok 280 - ugo_start_route: auth.uid distinto no llega al RPC
+  ---
+  duration_ms: 0.36724
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: client role se rechaza antes del backend
+ok 281 - ugo_start_route: client role se rechaza antes del backend
+  ---
+  duration_ms: 0.391805
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: servicio de otro proveedor queda oculto y no muta
+ok 282 - ugo_start_route: servicio de otro proveedor queda oculto y no muta
+  ---
+  duration_ms: 0.854657
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: serviceId inexistente se rechaza sin filtrar existencia
+ok 283 - ugo_start_route: serviceId inexistente se rechaza sin filtrar existencia
+  ---
+  duration_ms: 0.672619
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: ya en_camino es idempotente y no repite el RPC
+ok 284 - ugo_start_route: ya en_camino es idempotente y no repite el RPC
+  ---
+  duration_ms: 1.727616
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: llegado nunca retrocede a en_camino
+ok 285 - ugo_start_route: llegado nunca retrocede a en_camino
+  ---
+  duration_ms: 0.606047
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: en_progreso nunca retrocede a en_camino
+ok 286 - ugo_start_route: en_progreso nunca retrocede a en_camino
+  ---
+  duration_ms: 0.374696
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: esperando_aprobacion nunca retrocede a en_camino
+ok 287 - ugo_start_route: esperando_aprobacion nunca retrocede a en_camino
+  ---
+  duration_ms: 0.606868
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: completado nunca retrocede a en_camino
+ok 288 - ugo_start_route: completado nunca retrocede a en_camino
+  ---
+  duration_ms: 0.981384
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: conserva rechazo real por trabajo programado demasiado temprano
+ok 289 - ugo_start_route: conserva rechazo real por trabajo programado demasiado temprano
+  ---
+  duration_ms: 1.331238
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: conserva rechazo real por pago no confirmado
+ok 290 - ugo_start_route: conserva rechazo real por pago no confirmado
+  ---
+  duration_ms: 0.844113
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: fallo de red después de commit se reconcilia
+ok 291 - ugo_start_route: fallo de red después de commit se reconcilia
+  ---
+  duration_ms: 1.035403
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: respuesta backend para otro serviceId se rechaza
+ok 292 - ugo_start_route: respuesta backend para otro serviceId se rechaza
+  ---
+  duration_ms: 0.706577
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: nunca llama RPC con serviceId distinto del solicitado
+ok 293 - ugo_start_route: nunca llama RPC con serviceId distinto del solicitado
+  ---
+  duration_ms: 0.525672
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: PROD queda bloqueado antes de mutar
+ok 294 - ugo_start_route: PROD queda bloqueado antes de mutar
+  ---
+  duration_ms: 0.43942
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: estado cancelado se rechaza sin mutar
+ok 295 - ugo_start_route: estado cancelado se rechaza sin mutar
+  ---
+  duration_ms: 0.40819
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: estado disputado se rechaza sin mutar
+ok 296 - ugo_start_route: estado disputado se rechaza sin mutar
+  ---
+  duration_ms: 0.305887
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: estado buscando se rechaza sin mutar
+ok 297 - ugo_start_route: estado buscando se rechaza sin mutar
+  ---
+  duration_ms: 2.002332
+  type: 'test'
+  ...
+# Subtest: ugo_start_route: estado ofrecido se rechaza sin mutar
+ok 298 - ugo_start_route: estado ofrecido se rechaza sin mutar
+  ---
+  duration_ms: 0.397273
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: provider válido inicia llegado -> en_progreso por RPC canónico
+ok 299 - ugo_start_work: provider válido inicia llegado -> en_progreso por RPC canónico
+  ---
+  duration_ms: 2.692506
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: auth.uid distinto no llega al RPC
+ok 300 - ugo_start_work: auth.uid distinto no llega al RPC
+  ---
+  duration_ms: 0.237473
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: client role se rechaza antes del backend
+ok 301 - ugo_start_work: client role se rechaza antes del backend
+  ---
+  duration_ms: 0.34531
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: rechaza campos fuera del contrato exacto
+ok 302 - ugo_start_work: rechaza campos fuera del contrato exacto
+  ---
+  duration_ms: 0.182325
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: servicio de otro proveedor queda oculto y no muta
+ok 303 - ugo_start_work: servicio de otro proveedor queda oculto y no muta
+  ---
+  duration_ms: 0.620407
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: serviceId inexistente se rechaza sin filtrar existencia
+ok 304 - ugo_start_work: serviceId inexistente se rechaza sin filtrar existencia
+  ---
+  duration_ms: 0.575122
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: ya en_progreso es idempotente y no repite RPC
+ok 305 - ugo_start_work: ya en_progreso es idempotente y no repite RPC
+  ---
+  duration_ms: 1.387831
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: esperando_aprobacion se informa already_advanced sin retroceder
+ok 306 - ugo_start_work: esperando_aprobacion se informa already_advanced sin retroceder
+  ---
+  duration_ms: 0.362405
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: completado se informa already_advanced sin retroceder
+ok 307 - ugo_start_work: completado se informa already_advanced sin retroceder
+  ---
+  duration_ms: 0.391018
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado en_camino se rechaza sin mutar
+ok 308 - ugo_start_work: estado en_camino se rechaza sin mutar
+  ---
+  duration_ms: 0.638127
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado asignado se rechaza sin mutar
+ok 309 - ugo_start_work: estado asignado se rechaza sin mutar
+  ---
+  duration_ms: 0.346695
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado buscando se rechaza sin mutar
+ok 310 - ugo_start_work: estado buscando se rechaza sin mutar
+  ---
+  duration_ms: 0.489579
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado ofrecido se rechaza sin mutar
+ok 311 - ugo_start_work: estado ofrecido se rechaza sin mutar
+  ---
+  duration_ms: 0.291283
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado cancelado se rechaza sin mutar
+ok 312 - ugo_start_work: estado cancelado se rechaza sin mutar
+  ---
+  duration_ms: 0.23714
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: estado disputado se rechaza sin mutar
+ok 313 - ugo_start_work: estado disputado se rechaza sin mutar
+  ---
+  duration_ms: 0.306712
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: conserva rechazo exacto por falta de evidencia inicial
+ok 314 - ugo_start_work: conserva rechazo exacto por falta de evidencia inicial
+  ---
+  duration_ms: 0.762739
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: fallo de red después de commit a en_progreso se reconcilia
+ok 315 - ugo_start_work: fallo de red después de commit a en_progreso se reconcilia
+  ---
+  duration_ms: 0.550397
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: fallo de red con estado ya esperando_aprobacion se reconcilia sin retroceder
+ok 316 - ugo_start_work: fallo de red con estado ya esperando_aprobacion se reconcilia sin retroceder
+  ---
+  duration_ms: 0.495265
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+ok 317 - ugo_start_work: respuesta backend para otro serviceId se rechaza scope_mismatch
+  ---
+  duration_ms: 1.331294
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: respuesta backend para otro proveedor se rechaza scope_mismatch
+ok 318 - ugo_start_work: respuesta backend para otro proveedor se rechaza scope_mismatch
+  ---
+  duration_ms: 0.347974
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: siempre envía en_progreso y el serviceId solicitado
+ok 319 - ugo_start_work: siempre envía en_progreso y el serviceId solicitado
+  ---
+  duration_ms: 0.390602
+  type: 'test'
+  ...
+# Subtest: ugo_start_work: PROD queda bloqueado antes de mutar
+ok 320 - ugo_start_work: PROD queda bloqueado antes de mutar
+  ---
+  duration_ms: 0.212552
+  type: 'test'
+  ...
+# Subtest: Supabase adapter sends only the verified TEST RPC destination and auth context
+ok 321 - Supabase adapter sends only the verified TEST RPC destination and auth context
+  ---
+  duration_ms: 25.929267
+  type: 'test'
+  ...
+# Subtest: Supabase adapter does not reuse a principal token across requests
+ok 322 - Supabase adapter does not reuse a principal token across requests
+  ---
+  duration_ms: 1.815342
+  type: 'test'
+  ...
+# Subtest: Supabase adapter maps successful CAS and structured conflicts without retries
+ok 323 - Supabase adapter maps successful CAS and structured conflicts without retries
+  ---
+  duration_ms: 2.711683
+  type: 'test'
+  ...
+# Subtest: Supabase adapter fails closed for missing identity, wrong destination and privileged keys
+ok 324 - Supabase adapter fails closed for missing identity, wrong destination and privileged keys
+  ---
+  duration_ms: 1.08957
+  type: 'test'
+  ...
+# Subtest: Supabase adapter marks failed writes ambiguous and rejects malformed snapshots
+ok 325 - Supabase adapter marks failed writes ambiguous and rejects malformed snapshots
+  ---
+  duration_ms: 2.6388
+  type: 'test'
+  ...
+# Subtest: Supabase adapter converts abort into a timeout error
+ok 326 - Supabase adapter converts abort into a timeout error
+  ---
+  duration_ms: 6.229753
+  type: 'test'
+  ...
+# Subtest: manager passes principal context only to opt-in stores through reads and CAS writes
+ok 327 - manager passes principal context only to opt-in stores through reads and CAS writes
+  ---
+  duration_ms: 4.37275
+  type: 'test'
+  ...
+# Subtest: two isolated manager/store instances compose through the Supabase contract (unit fake only)
+ok 328 - two isolated manager/store instances compose through the Supabase contract (unit fake only)
+  ---
+  duration_ms: 26.16699
+  type: 'test'
+  ...
+# Subtest: two independent managers sharing the RPC contract have one concurrent consumer
+ok 329 - two independent managers sharing the RPC contract have one concurrent consumer
+  ---
+  duration_ms: 4.995697
+  type: 'test'
+  ...
+# Subtest: manager write proof survives a pending nonce replacement
+ok 330 - manager write proof survives a pending nonce replacement
+  ---
+  duration_ms: 4.135831
+  type: 'test'
+  ...
+# Subtest: supabase RPC contract preserves ETag on an identical consumed retry
+ok 331 - supabase RPC contract preserves ETag on an identical consumed retry
+  ---
+  duration_ms: 0.883747
+  type: 'test'
+  ...
+# Subtest: Supabase adapter canonicalizes ETag case and sends the manager write proof
+ok 332 - Supabase adapter canonicalizes ETag case and sends the manager write proof
+  ---
+  duration_ms: 0.636015
+  type: 'test'
+  ...
+# Subtest: Supabase adapter rejects invalid ETags and missing write proof before network I/O
+ok 333 - Supabase adapter rejects invalid ETags and missing write proof before network I/O
+  ---
+  duration_ms: 0.38038
+  type: 'test'
+  ...
+# Subtest: SQL proposal is strictly additive and uses dedicated v1 objects
+ok 334 - SQL proposal is strictly additive and uses dedicated v1 objects
+  ---
+  duration_ms: 1.18331
+  type: 'test'
+  ...
+# Subtest: SQL proposal enforces identity, ACL, expiration, CAS and replay controls
+ok 335 - SQL proposal enforces identity, ACL, expiration, CAS and replay controls
+  ---
+  duration_ms: 0.60287
+  type: 'test'
+  ...
+# Subtest: Rollback proposals are guarded and limited to new v1 objects
+ok 336 - Rollback proposals are guarded and limited to new v1 objects
+  ---
+  duration_ms: 0.398566
+  type: 'test'
+  ...
+# Subtest: Vercel adapter converts forwarded URL and JSON body without losing MCP headers
+ok 337 - Vercel adapter converts forwarded URL and JSON body without losing MCP headers
+  ---
+  duration_ms: 18.013625
+  type: 'test'
+  ...
+# Subtest: Vercel metadata route needs no bearer and returns fixed TEST discovery
+ok 338 - Vercel metadata route needs no bearer and returns fixed TEST discovery
+  ---
+  duration_ms: 2.511376
+  type: 'test'
+  ...
+# Subtest: Vercel serves both well-known discovery paths through the existing adapter
+ok 339 - Vercel serves both well-known discovery paths through the existing adapter
+  ---
+  duration_ms: 4.319148
+  type: 'test'
+  ...
+# Subtest: Vercel POST without bearer fails closed before Auth network access
+ok 340 - Vercel POST without bearer fails closed before Auth network access
+  ---
+  duration_ms: 1.724923
+  type: 'test'
+  ...
+# Subtest: Vercel factory injects a complete manager and fails closed without one
+ok 341 - Vercel factory injects a complete manager and fails closed without one
+  ---
+  duration_ms: 53.469916
+  type: 'test'
+  ...
+1..341
+# tests 341
+# suites 0
+# pass 341
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2957.924611
+
+EXIT_STATUS_COMANDO_1=0
+
+=== COMANDO 2 (cwd=raiz): node --test tests/contracts/ugo-mcp-oauth.test.mjs ===
+TAP version 13
+# Subtest: MCP HTTP uses the existing Vercel function and exact TEST rewrite
+ok 1 - MCP HTTP uses the existing Vercel function and exact TEST rewrite
+  ---
+  duration_ms: 4.3231
+  type: 'test'
+  ...
+# Subtest: OAuth consent validates authorization identity and binds it to the signed-in user
+ok 2 - OAuth consent validates authorization identity and binds it to the signed-in user
+  ---
+  duration_ms: 0.956218
+  type: 'test'
+  ...
+# Subtest: OAuth return URLs stay on the registered redirect and allow only OAuth response params
+ok 3 - OAuth return URLs stay on the registered redirect and allow only OAuth response params
+  ---
+  duration_ms: 45.980686
+  type: 'test'
+  ...
+# Subtest: redirect-only responses reuse a user-bound registered redirect and preserve OAuth response params
+ok 4 - redirect-only responses reuse a user-bound registered redirect and preserve OAuth response params
+  ---
+  duration_ms: 18.081468
+  type: 'test'
+  ...
+# Subtest: grant management uses Supabase Auth list/revoke endpoints in both role profiles
+ok 5 - grant management uses Supabase Auth list/revoke endpoints in both role profiles
+  ---
+  duration_ms: 1.088756
+  type: 'test'
+  ...
+# Subtest: browser role elevation is removed; profile role remains authoritative
+ok 6 - browser role elevation is removed; profile role remains authoritative
+  ---
+  duration_ms: 1.521148
+  type: 'test'
+  ...
+# Subtest: canonical chat transport never targets the legacy mensajes_servicio table
+ok 7 - canonical chat transport never targets the legacy mensajes_servicio table
+  ---
+  duration_ms: 1.162247
+  type: 'test'
+  ...
+# Subtest: HTTP scope policy is limited to Supabase standard OIDC scopes
+ok 8 - HTTP scope policy is limited to Supabase standard OIDC scopes
+  ---
+  duration_ms: 84.326496
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 685.807763
+
+EXIT_STATUS_COMANDO_2=0
+
+=== RESUMEN ===
+# tests 341
+# pass 341
+# fail 0
+EXIT_STATUS_COMANDO_1=0
+# tests 8
+# pass 8
+# fail 0
+EXIT_STATUS_COMANDO_2=0

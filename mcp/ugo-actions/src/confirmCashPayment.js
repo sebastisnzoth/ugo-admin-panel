@@ -2,6 +2,7 @@ import {
   UgoMcpError,
   fetchJson,
   requestHeaders,
+  backendFetch,
 } from "./currentJob.js";
 import {
   authorizeActor,
@@ -172,8 +173,9 @@ async function callConfirmCashRpc(parsed, config, fetchImpl) {
   let response;
 
   try {
-    response = await fetchImpl(
+    response = await backendFetch(fetchImpl,
       `${config.supabaseUrl}/rest/v1/rpc/confirmar_pago_efectivo_cliente`,
+      config,
       {
         method: "POST",
         headers: {

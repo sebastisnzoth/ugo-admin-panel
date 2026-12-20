@@ -6,12 +6,12 @@
   "description": "Local MCP action layer for UGO. Deterministic, service-scoped tools for Codex/Hugo development.",
   "scripts": {
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/currentJob.js && node --check src/serviceReads.js && node --check src/contextReads.js && node --check src/arrival.js && node --check src/acceptJob.js && node --check src/startRoute.js && node --check src/startWork.js && node --check src/finishWork.js && node --check src/approveWork.js && node --check src/confirmCashPayment.js && node --check src/rateService.js",
+    "check": "node --check src/index.js && node --check src/server.js && node --check src/chat.js && node --check src/http.js && node --check src/vercel.js && node --check src/currentJob.js && node --check src/serviceReads.js && node --check src/contextReads.js && node --check src/serviceRequests.js && node --check src/matching.js && node --check src/arrival.js && node --check src/acceptJob.js && node --check src/startRoute.js && node --check src/startWork.js && node --check src/finishWork.js && node --check src/approveWork.js && node --check src/confirmCashPayment.js && node --check src/rateService.js",
     "test": "node --test test/*.test.mjs",
     "validate": "npm run check && npm test"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.1.0",
+    "@modelcontextprotocol/server": "2.1.0",
     "zod": "^4.0.0"
   }
 }

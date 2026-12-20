@@ -117,7 +117,16 @@ export async function readOwnedService(parsed, config, fetchImpl, select = SERVI
     `${config.supabaseUrl}/rest/v1/servicios?${params.toString()}`,
     config
   );
-  return Array.isArray(rows) ? rows[0] ?? null : null;
+  const row = Array.isArray(rows) ? rows[0] ?? null : null;
+  if (!row) return null;
+  if (row.id !== parsed.serviceId || row[ownerField] !== parsed.userId) {
+    throw new UgoMcpError(
+      "service_scope_mismatch",
+      "El servicio recibido no pertenece al usuario y serviceId autorizados",
+      502
+    );
+  }
+  return row;
 }
 
 export async function getService(
@@ -277,7 +286,7 @@ export async function getProviderLocation(
         ? row.service_id
         : null;
 
-  if (responseServiceId && responseServiceId !== parsed.serviceId) {
+  if (responseServiceId !== parsed.serviceId) {
     throw new UgoMcpError(
       "tracking_scope_mismatch",
       "El tracking recibido no pertenece al serviceId solicitado",
@@ -285,7 +294,7 @@ export async function getProviderLocation(
     );
   }
 
-  if (row.proveedor_id && row.proveedor_id !== service.proveedor_id) {
+  if (row.proveedor_id !== service.proveedor_id) {
     throw new UgoMcpError(
       "tracking_scope_mismatch",
       "El tracking recibido no pertenece al proveedor del serviceId solicitado",

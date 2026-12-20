@@ -65,6 +65,18 @@
       "destination": "/api/scout/places?ugo_scout_gmail=1"
     },
     {
+      "source": "/.well-known/oauth-protected-resource/api/mcp",
+      "destination": "/api/test?ugo_mcp=1"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/test?ugo_mcp=1"
+    },
+    {
+      "source": "/api/mcp",
+      "destination": "/api/test?ugo_mcp=1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
