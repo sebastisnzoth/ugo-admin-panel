@@ -41,9 +41,8 @@ concurrency:
 
 jobs:
   provider-evidence-runtime:
-    if: ${{ github.event_name == 'workflow_dispatch' || vars.UGO_TEST_REMOTE_E2E_ENABLED == 'true' }}
-    # TEST credentials must never run for forked pull requests.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    # Remote TEST execution requires explicit approval and must never run for forked PRs.
+    if: ${{ (github.event_name == 'workflow_dispatch' || vars.UGO_TEST_REMOTE_E2E_ENABLED == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-24.04
     environment: test
     steps:
