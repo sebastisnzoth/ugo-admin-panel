@@ -18,7 +18,7 @@ permissions:
 jobs:
   validate-mcp:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mcp/ugo-actions
@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install MCP dependencies
         run: npm install --no-audit --no-fund
