@@ -51,7 +51,7 @@ export function assertPublishableKey(value) {
 }
 
 /** Parse an explicit, non-empty OAuth client allowlist. `*` is not accepted. */
-export function parseAllowedClientIds(value) {
+export function parseAllowedClientIds(value, { allowEmpty = false } = {}) {
   const values = value instanceof Set
     ? [...value]
     : Array.isArray(value)
@@ -67,7 +67,7 @@ export function parseAllowedClientIds(value) {
     }
     ids.add(id);
   }
-  if (ids.size === 0) {
+  if (ids.size === 0 && !allowEmpty) {
     deny("oauth_client_allowlist_required", "UGO_MCP_ALLOWED_OAUTH_CLIENT_IDS debe contener al menos un cliente OAuth autorizado", 503);
   }
   return ids;
