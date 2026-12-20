@@ -23,13 +23,16 @@
     "hive:go-live": "node scripts/hive/go-live.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.1.0",
+    "@modelcontextprotocol/server": "2.3.0",
     "@supabase/supabase-js": "^2.108.1",
     "@tomtom-org/maps-sdk": "^0.34.0",
     "maplibre-gl": "^6.9.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "zod": "^4.6.7"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
@@ -43,6 +46,6 @@
     "globals": "^17.6.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
-    "vite": "8.1.6"
+    "vite": "8.1.7"
   }
 }
