@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-20  
 Rama: `arena/55ad03ed-ugo-admin-panel`  
-HEAD auditado: `aae1277fd0ec07477599257ae1b593f24e5da5c4`  
+HEAD auditado: `017c7ed1be9b02b2904ff84ba08cabdb650b2091`  
 PR: #634  
 Alcance: revisión de GitHub Actions y código versionado. No se ejecutaron workflows, SQL, migraciones, despliegues ni operaciones contra Supabase TEST/producción.
 
@@ -12,22 +12,31 @@ Alcance: revisión de GitHub Actions y código versionado. No se ejecutaron work
 
 ## Evidencia de CI observada
 
-En el HEAD auditado:
+En el HEAD auditado `017c7ed1be9b02b2904ff84ba08cabdb650b2091` (PR #634, consultado el 2026-12-20):
 
-- UGO Actions MCP CI: PASS.
-- UGO Roadmap Traceability: PASS.
-- UGO TEST Auth Isolation: PASS.
-- UGO Hive Independence Guard TEST: PASS.
-- UGO Cross Security Runtime TEST: PASS.
-- UGO Hugo Timeout Runtime TEST: PASS.
-- UGO Cross Errors Runtime: PASS.
-- UGO Core CI: seguía `in_progress` en la última consulta; no clasificar como PASS.
-- P0 Client → Provider Matching E2E: SKIPPED.
-- Client Navigation Runtime TEST: SKIPPED.
-- Provider Evidence, Provider Profile Photo, Provider Operating Zone, Client Notifications y Cross-role UI: CANCELLED en los runs consultados.
+- UGO Core CI: **PASS**.
+- UGO Actions MCP CI: **PASS**.
+- UGO TEST Auth Isolation: **PASS**.
+- UGO Cross Security Runtime TEST: **PASS**.
+- UGO Cross Errors Runtime: **PASS**.
+- UGO Hive Independence Guard TEST: **PASS**.
+- UGO Hugo Timeout Runtime TEST: **PASS**.
+- UGO Roadmap Traceability: **PASS**.
+- UGO P0 Client → Provider Matching E2E: **SKIPPED**.
+- UGO Groq authenticated smoke (no writes): **SKIPPED**.
+- UGO Cross Performance Runtime: **SKIPPED**.
+- UGO Provider Profile Photo Runtime TEST: **SKIPPED**.
+- UGO Provider Operating Zone Runtime TEST: **CANCELLED**.
+- UGO Cross-role UI Runtime TEST: **CANCELLED**.
+- UGO Client Navigation Runtime TEST: **CANCELLED**.
+- UGO Client Notifications Runtime TEST: **CANCELLED**.
+- UGO Provider Evidence Runtime TEST: **CANCELLED**.
 
-Los workflows de matching y navegación condicionan su job a `workflow_dispatch` o `vars.UGO_TEST_REMOTE_E2E_ENABLED == 'true'`. El interruptor permanece desactivado. Las cancelaciones no se reinterpretan como PASS ni se atribuyen a una causa sin logs.
+Los runs de P0 y navegación condicionan su job a `workflow_dispatch` o a `vars.UGO_TEST_REMOTE_E2E_ENABLED == 'true'`. El interruptor global permanece desactivado; no se modificó. El workflow P0 admite `workflow_dispatch`, que debe iniciarse manualmente desde GitHub Actions.
 
+Se consultó el endpoint de jobs para los cinco runs cancelados de zona operativa, Cross-role UI, navegación, notificaciones y evidencia de Proveedor. GitHub devolvió listas vacías para todos; no hay steps ni logs disponibles mediante esa API en esta consulta. Por tanto, la causa de cancelación permanece **desconocida** y no se clasifica como fallo funcional ni como PASS.
+
+Los resultados CI exitosos cubren controles automatizados del SHA, no la autenticación real OAuth desde ChatGPT ni el flujo completo con dos identidades.
 ## Riesgo/condición de la prueba P0 existente
 
 `scripts/p0-client-provider-e2e.mjs` es una prueba de matching y UI contra Supabase TEST, no una prueba OAuth/MCP desde ChatGPT. Su código:
