@@ -245,8 +245,12 @@ test('HTTP guard ignores write env, allowlist, manager and write options on ever
   ]) {
     for (const name of MUTATION_NAMES) {
       const { res, payload } = await callVercel(guarded, url, name)
-      assert.equal(res.statusCode, 200, `${url} ${name}: MCP tool errors use a JSON-RPC response`)
-      assert.ok(payload.error || payload.result?.isError, `${url} ${name}: ${JSON.stringify(payload)}`)
+      if (url.startsWith('/.well-known/')) {
+        assert.equal(res.statusCode, 405, `${url} discovery is GET-only`)
+      } else {
+        assert.equal(res.statusCode, 200, `${url} ${name}: MCP tool errors use a JSON-RPC response`)
+        assert.ok(payload.error || payload.result?.isError, `${url} ${name}: ${JSON.stringify(payload)}`)
+      }
     }
   }
   assert.equal(backendCalls, 0)
@@ -418,8 +422,12 @@ test('generated vendor stdio and Vercel entrypoints retain fail-closed guards', 
       for (const url of ['/api/mcp', '/api/test?ugo_mcp=1']) {
         for (const name of MUTATION_NAMES) {
           const { res, payload } = await callVercel(guarded, url, name)
-          assert.equal(res.statusCode, 200, `vendor ${url} ${name}: MCP tool errors use a JSON-RPC response`)
-          assert.ok(payload.error || payload.result?.isError, `vendor ${url} ${name}: ${JSON.stringify(payload)}`)
+          if (url.startsWith('/.well-known/')) {
+            assert.equal(res.statusCode, 405, `vendor ${url} discovery is GET-only`)
+          } else {
+            assert.equal(res.statusCode, 200, `vendor ${url} ${name}: MCP tool errors use a JSON-RPC response`)
+            assert.ok(payload.error || payload.result?.isError, `vendor ${url} ${name}: ${JSON.stringify(payload)}`)
+          }
         }
       }
       assert.equal(managerCalls, 0)
