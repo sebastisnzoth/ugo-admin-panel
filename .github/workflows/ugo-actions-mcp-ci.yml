@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "mcp/ugo-actions/**"
+      - "scripts/prepare-ugo-mcp-edge.mjs"
       - ".github/workflows/ugo-actions-mcp-ci.yml"
   pull_request:
     branches: [main]
@@ -34,6 +35,9 @@ jobs:
 
       - name: Install MCP dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Prepare generated Edge vendor for contract tests
+        run: node ../../scripts/prepare-ugo-mcp-edge.mjs
 
       - name: Validate MCP code and tests
         run: npm run validate
