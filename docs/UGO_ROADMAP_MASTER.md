@@ -1316,3 +1316,15 @@ RUNTIME VALIDATED             pendiente
 **Próximo paso:** 
 - Iniciar OpenClaw/FreeLLMAPI en puerto 8080 o proporcionar endpoint loopback verificable
 - Con validar el proveedor local, los 4 tests de control plano aislado podrán ejecutarse
+
+
+## 2026-12-20 — PR #634 · Integración MCP ChatGPT (CI en revisión)
+- Se incorpora al repositorio la integración inicial UGO MCP para ChatGPT: endpoint Edge `supabase/functions/ugo-mcp`, validación de identidad OAuth/claims y sesión, lectura de perfil canónico `usuarios`, y reutilización del servidor/acciones UGO existentes.
+- Los entrypoints operativos MCP predeterminados quedan en modo **read-only/fail-closed**; no se habilitan mutaciones ni se crean tablas o matching/chat paralelos.
+- Se incorpora propuesta SQL `20261218000000_ugo_mcp_oauth_session_guard_v1.sql`, **NO APLICADA**. No se ejecutaron migraciones ni se modificó Supabase TEST/PROD.
+- PR #634 incluye también cambios versionables preexistentes del worktree; por tanto, no atribuir todos los archivos/cambios exclusivamente a MCP.
+- Evidencia local documentada: suites MCP/Edge/identidad reportadas como PASS en los informes del PR. No equivalen a runtime Deno/Supabase real ni a prueba OAuth de dos cuentas.
+- **CI del PR:** `UGO Roadmap Traceability` falló por falta de actualización de este maestro y `UGO_CAMINO_MAESTRO.md`; `UGO Core CI` también figura en fallo y requiere diagnóstico. No declarar CI global verde hasta que todos los checks obligatorios terminen correctamente.
+- **Bloqueo de runtime:** faltan runtime Deno/Supabase CLI y configuración OAuth TEST verificada, allowlist de clientes y política de sesión. Estado **BLOCKED** para E2E de dos cuentas.
+- Dependencias: informe incluido registra vulnerabilidades npm altas/críticas; requieren resolución y nuevo audit antes de merge.
+- Sin merge, deploy, ejecución SQL, cambios remotos ni escrituras en producción. Siguiente gate: corregir CI, dependencias y verificar runtime TEST con autorización y configuración real.
