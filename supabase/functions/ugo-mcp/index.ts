@@ -84,7 +84,13 @@ function readEdgeConfig(): EdgeConfig {
   return {
     supabaseUrl,
     publishableKey,
-    allowedClientIds: parseAllowedClientIds(env("UGO_MCP_ALLOWED_OAUTH_CLIENT_IDS")),
+    // An empty allowlist permits only public OAuth discovery at cold start.
+    // authorizeUgoRequest still calls parseAllowedClientIds without allowEmpty,
+    // so every authenticated MCP request is denied until a real client UUID is
+    // explicitly configured. No wildcard or provisional client is accepted.
+    allowedClientIds: env("UGO_MCP_ALLOWED_OAUTH_CLIENT_IDS")
+      ? parseAllowedClientIds(env("UGO_MCP_ALLOWED_OAUTH_CLIENT_IDS"))
+      : new Set(),
     // Explicit overrides prevent automatic inheritance of SUPABASE_SECRET_KEY,
     // SUPABASE_SECRET_KEYS, or an inline JWKS from another environment.
     middlewareEnv: {
