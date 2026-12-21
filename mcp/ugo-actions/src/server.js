@@ -72,6 +72,9 @@ export const READ_ONLY_TOOL_NAMES = Object.freeze([
   "ugo_get_service_messages",
 ]);
 
+/**
+ * @param {{ env?: Record<string, string>, fetchImpl?: typeof fetch, allowWrites?: boolean, allowedTools?: string[] | null, confirmationManager?: object | null, principal?: { kind: string, token: string, userId: string, sessionId: string, clientId: string } | null, bindIdentity?: ((input: unknown) => unknown) | null }} options
+ */
 export function createUgoActionsServer({
   env = process.env,
   fetchImpl = globalThis.fetch,

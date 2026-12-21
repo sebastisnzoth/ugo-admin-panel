@@ -154,6 +154,10 @@ export function bindUgoIdentity(input, identity) {
  * auth.jwt() itself. Any RPC error, malformed response, or Auth/profile failure
  * denies. User/session/client values are never accepted from a tool caller.
  */
+/**
+ * @param {{ supabase: any, claims: any, allowedClientIds: Set<string>, issuer: string, audience?: string, now?: number }} options
+ * @returns {Promise<{ userId: string, sessionId: string, clientId: string, role: "client" | "provider" }>}
+ */
 export async function authorizeUgoRequest({
   supabase,
   claims,

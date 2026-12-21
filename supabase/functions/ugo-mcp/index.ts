@@ -132,7 +132,7 @@ function errorResponse(error: unknown): Response {
 
 async function handleMcpRequest(
   request: Request,
-  context: SupabaseContext,
+  context: any,
 ): Promise<Response> {
   try {
     const token = bearerToken(request);
