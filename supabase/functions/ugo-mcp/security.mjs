@@ -57,7 +57,7 @@ export function parseAllowedClientIds(value, { allowEmpty = false } = {}) {
     : Array.isArray(value)
       ? value
       : typeof value === "string"
-        ? value.split(",")
+        ? (allowEmpty && value.trim() === "" ? [] : value.split(","))
         : [];
   const ids = new Set();
   for (const entry of values) {
