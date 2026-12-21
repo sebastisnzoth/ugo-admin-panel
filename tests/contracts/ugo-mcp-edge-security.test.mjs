@@ -219,6 +219,8 @@ test('allowlist is explicit and never accepts a wildcard', () => {
   assert.deepEqual([...parseAllowedClientIds(`${CLIENT_A},${CLIENT_B}`)], [CLIENT_A, CLIENT_B])
   assert.throws(() => parseAllowedClientIds(''), UgoEdgeAuthError)
   assert.deepEqual([...parseAllowedClientIds('', { allowEmpty: true })], [])
+  assert.deepEqual([...parseAllowedClientIds('  ', { allowEmpty: true })], [])
+  assert.throws(() => parseAllowedClientIds(` + CLIENT_A + `, UgoEdgeAuthError)
   assert.throws(() => parseAllowedClientIds('*', { allowEmpty: true }), UgoEdgeAuthError)
   assert.throws(() => parseAllowedClientIds('not-a-uuid'), UgoEdgeAuthError)
 })
