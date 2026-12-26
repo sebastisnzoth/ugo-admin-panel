@@ -1,3 +1,9 @@
+import {
+  assertSupabaseRequestUrl,
+  parseSupabaseDestination,
+  RuntimeConfigError,
+} from "./runtimeConfig.js";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const ACTIVE_SERVICE_STATES = [
@@ -56,30 +62,28 @@ export function validateCurrentJobInput(input = {}) {
 }
 
 export function loadRuntimeConfig(env = process.env) {
-  const supabaseUrl = requiredConfig(env.UGO_MCP_SUPABASE_URL, "UGO_MCP_SUPABASE_URL").replace(/\/+$/, "");
   const publishableKey = requiredConfig(
-    env.UGO_MCP_SUPABASE_PUBLISHABLE_KEY,
+    env.UGO_MCP_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY,
     "UGO_MCP_SUPABASE_PUBLISHABLE_KEY"
   );
   const accessToken = requiredConfig(env.UGO_MCP_USER_ACCESS_TOKEN, "UGO_MCP_USER_ACCESS_TOKEN");
-
-  let projectRef;
   try {
-    projectRef = new URL(supabaseUrl).hostname.split(".")[0];
-  } catch {
-    throw new UgoMcpError("invalid_config", "UGO_MCP_SUPABASE_URL inválida", 500);
-  }
-
-  const expectedProjectRef = String(env.UGO_MCP_EXPECTED_PROJECT_REF ?? "").trim();
-  if (expectedProjectRef && projectRef !== expectedProjectRef) {
-    throw new UgoMcpError(
-      "wrong_project",
-      `El MCP apunta a ${projectRef}, no al proyecto esperado ${expectedProjectRef}`,
-      500
+    const destination = parseSupabaseDestination(
+      env.UGO_MCP_SUPABASE_URL || env.SUPABASE_URL,
+      env.UGO_MCP_EXPECTED_PROJECT_REF,
+      { allowLocal: env.UGO_MCP_ALLOW_LOCAL === "true" }
     );
+    return {
+      ...destination,
+      publishableKey,
+      accessToken,
+    };
+  } catch (error) {
+    if (error instanceof RuntimeConfigError) {
+      throw new UgoMcpError(error.code, error.message, error.status);
+    }
+    throw error;
   }
-
-  return { supabaseUrl, publishableKey, accessToken, projectRef };
 }
 
 export function requestHeaders(config) {
@@ -90,12 +94,27 @@ export function requestHeaders(config) {
   };
 }
 
+export async function backendFetch(fetchImpl, url, config, options = {}) {
+  if (typeof fetchImpl !== "function") {
+    throw new UgoMcpError("runtime_error", "fetch no está disponible", 500);
+  }
+  try {
+    assertSupabaseRequestUrl(url, config);
+  } catch (error) {
+    if (error instanceof RuntimeConfigError) {
+      throw new UgoMcpError(error.code, error.message, error.status);
+    }
+    throw error;
+  }
+  return fetchImpl(url, { ...options, redirect: "error" });
+}
+
 export async function fetchJson(fetchImpl, url, config, options = {}) {
   let response;
   try {
     const method = options.method || "GET";
     const hasBody = options.body !== undefined;
-    response = await fetchImpl(url, {
+    response = await backendFetch(fetchImpl, url, config, {
       method,
       headers: {
         ...requestHeaders(config),
@@ -104,7 +123,11 @@ export async function fetchJson(fetchImpl, url, config, options = {}) {
       },
       ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof UgoMcpError &&
+        ["wrong_project", "invalid_configuration", "configuration_required"].includes(error.code)) {
+      throw error;
+    }
     throw new UgoMcpError("backend_unavailable", "No se pudo contactar Supabase", 503);
   }
 
@@ -112,7 +135,21 @@ export async function fetchJson(fetchImpl, url, config, options = {}) {
     const status = Number(response?.status) || 502;
     const code =
       status === 401 || status === 403 ? "authentication_failed" : "backend_error";
-    throw new UgoMcpError(code, `Supabase respondió HTTP ${status}`, status);
+    let upstreamMessage = "";
+    try {
+      const payload = await response?.json();
+      upstreamMessage = String(
+        payload?.message || payload?.error_description || payload?.msg || ""
+      );
+    } catch { /* the status remains the useful error when no body is JSON */ }
+    const contactGuard = /CONTACT_DETAILS_NOT_ALLOWED|datos de contacto/i.test(upstreamMessage);
+    throw new UgoMcpError(
+      contactGuard ? "contact_details_not_allowed" : code,
+      contactGuard
+        ? "No compartas datos de contacto fuera del chat seguro"
+        : `Supabase respondió HTTP ${status}`,
+      status
+    );
   }
 
   try {
@@ -258,6 +295,20 @@ export async function getCurrentJob(
     config
   );
   const services = Array.isArray(rows) ? rows : [];
+  for (const row of services) {
+    const owner = role === "client" ? row?.cliente_id : row?.proveedor_id;
+    if (
+      typeof row?.id !== "string" ||
+      owner !== userId ||
+      (serviceId && row.id !== serviceId)
+    ) {
+      throw new UgoMcpError(
+        "service_scope_mismatch",
+        "El servicio recibido no coincide con la ownership y el serviceId autorizados",
+        502
+      );
+    }
+  }
 
   if (serviceId) {
     const service = sanitizeService(services[0]);

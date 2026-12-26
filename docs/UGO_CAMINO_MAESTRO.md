@@ -917,3 +917,13 @@ Se añadió en PR #597 el chat público de soporte: interfaz pt-BR/es/en y backe
   - `local (forma openai): habla /v1/chat/completions` ✅
   - `local: localhost/127.0.0.1/[::1] son válidos` ✅
   - `local: la guarda de egreso bloquea salidas no loopback` ✅
+
+
+## 2026-12-20 — Continuidad PR #634 · UGO MCP / ChatGPT
+- PR #634 (`arena/55ad03ed-ugo-admin-panel` → `main`) incorpora la primera capa MCP de UGO para que ChatGPT opere como interfaz autenticada, manteniendo UGO como autoridad de identidad, roles y acciones.
+- Se reutilizan acciones/servicios canónicos UGO; no se crea una fuente paralela de pedidos, matching ni chat. Los entrypoints MCP predeterminados permanecen **read-only y fail-closed**.
+- La migración SQL de guard OAuth es sólo propuesta; no se ejecutó. No hubo escrituras, cambios de configuración ni despliegues en Supabase/Vercel.
+- Estado de validación: contratos/suites locales documentados PASS; runtime real Deno/Supabase y OAuth con dos cuentas **BLOCKED**. La presencia de código y tests locales no acredita interoperabilidad OAuth real.
+- CI observado al abrir PR: `UGO Roadmap Traceability` FAIL (este registro y el maestro no estaban actualizados); `UGO Core CI` FAIL; `UGO Actions MCP CI` seguía en ejecución. Checks runtime cancelados/skipped no se cuentan como PASS.
+- Dependencias: auditoría registrada con 1 HIGH, 2 CRITICAL y 10 MODERATE; no integrar hasta corregir y volver a auditar.
+- Próximos gates: (1) resolver Core CI con evidencia de logs; (2) actualizar dependencias vulnerables sin cambios de runtime no probados; (3) completar CI; (4) validar OAuth/Edge en TEST con Deno y dos cuentas; (5) revisar seguridad/operación. No merge ni deploy antes de superar gates.

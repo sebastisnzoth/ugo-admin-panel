@@ -303,8 +303,7 @@ test("ugo_mark_arrived: PROD queda bloqueado antes de consultar servicio o mutar
         { env: prodEnv, fetchImpl }
       ),
     (error) =>
-      error?.code === "backend_contract_not_ready" &&
-      error?.status === 409
+      error?.code === "test_target_required"
   );
 
   assert.equal(

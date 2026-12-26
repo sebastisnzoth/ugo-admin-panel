@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getProviderLocation,
   getService,
+  readOwnedService,
   PROVIDER_LOCATION_FRESH_MS,
   validateServiceReadInput,
 } from "../src/serviceReads.js";
@@ -16,10 +17,10 @@ const SERVICE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const NOW = Date.parse("2026-09-24T16:00:00Z");
 
 const env = {
-  UGO_MCP_SUPABASE_URL: "https://trfsjuseqjxlhrxuvdsm.supabase.co",
+  UGO_MCP_SUPABASE_URL: "https://tmossnqfwfwjrtzwcbmm.supabase.co",
   UGO_MCP_SUPABASE_PUBLISHABLE_KEY: "publishable-test-key",
   UGO_MCP_USER_ACCESS_TOKEN: "user-session-token",
-  UGO_MCP_EXPECTED_PROJECT_REF: "trfsjuseqjxlhrxuvdsm",
+  UGO_MCP_EXPECTED_PROJECT_REF: "tmossnqfwfwjrtzwcbmm",
 };
 
 function response(body, status = 200) {
@@ -140,6 +141,22 @@ test("ugo_get_service: cliente propietario obtiene sólo el serviceId exacto", a
   assert.equal("metadata" in result.service, false);
   assert.equal("direccion_cliente" in result.service, false);
 });
+
+test("readOwnedService rechaza una respuesta que no coincide con la ownership consultada", async () => {
+  const parsed = { userId: CLIENT_A, role: "client", serviceId: SERVICE_A };
+  const config = {
+    supabaseUrl: env.UGO_MCP_SUPABASE_URL,
+    expectedProjectRef: env.UGO_MCP_EXPECTED_PROJECT_REF,
+    projectRef: env.UGO_MCP_EXPECTED_PROJECT_REF,
+    publishableKey: env.UGO_MCP_SUPABASE_PUBLISHABLE_KEY,
+    accessToken: env.UGO_MCP_USER_ACCESS_TOKEN,
+  };
+  const fetchImpl = async () => response([serviceA({ cliente_id: CLIENT_B, id: SERVICE_B })]);
+  await assert.rejects(
+    () => readOwnedService(parsed, config, fetchImpl),
+    error => error?.code === "service_scope_mismatch"
+  );
+})
 
 test("ugo_get_service: proveedor asignado obtiene su servicio", async () => {
   const { fetchImpl } = makeFetch({
@@ -434,6 +451,23 @@ test("ugo_get_provider_location: respuesta RPC de otro proveedor se rechaza", as
       { env, fetchImpl, nowMs: NOW }
     ),
     (error) => error?.code === "tracking_scope_mismatch"
+  );
+});
+
+test("ugo_get_provider_location: tracking sin serviceId o proveedor fail closed", async () => {
+  const { fetchImpl } = makeFetch({
+    authId: CLIENT_A,
+    profile: profileFor(CLIENT_A, "client"),
+    services: [serviceA()],
+    trackingRows: [{ provider_lat: -27.59, provider_lng: -48.55 }],
+    rawTrackingResponse: true,
+  });
+  await assert.rejects(
+    () => getProviderLocation(
+      { userId: CLIENT_A, role: "client", serviceId: SERVICE_A },
+      { env, fetchImpl, nowMs: NOW }
+    ),
+    error => error?.code === "tracking_scope_mismatch"
   );
 });
 

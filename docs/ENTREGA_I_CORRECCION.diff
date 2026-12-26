@@ -1,0 +1,720 @@
+# Diff local de la corrección Entrega I.
+# Baseline: copias previas en /tmp/ugo-entrega-i-before; no incluye cambios remotos.
+# Las líneas con - son la versión anterior; las líneas con + son la versión actual.
+
+--- a/mcp/ugo-actions/proposals/supabase-confirmation-store-v1.sql
++++ b/mcp/ugo-actions/proposals/supabase-confirmation-store-v1.sql
+@@ -1,49 +1,83 @@
+--- PROPUESTA LOCAL v1 — NO APLICAR SIN AUTORIZACION EXPRESA.
+--- Destination intended only after destination verification: Supabase TEST
+--- tmossnqfwfwjrtzwcbmm (UGO Arena). This file is deliberately outside
+--- supabase/migrations so it cannot be applied by the normal migration flow.
+---
+--- No service_role is required or granted. The migration must be reviewed and
+--- run by the authorized database migration owner. No secret is stored here.
+--- The JSON record contains HMAC tags and confirmation metadata only. The
+--- dedicated ownership columns contain UUIDs, never access tokens or HMAC keys.
+-
+-create schema if not exists ugo_mcp_private;
+-revoke all on schema ugo_mcp_private from public, anon, authenticated, service_role;
+-
+-create table if not exists ugo_mcp_private.confirmations (
++-- PROPUESTA LOCAL v1 ADITIVA — NO EJECUTAR SIN AUTORIZACION EXPRESA.
++-- Namespace dedicado y versionado: ugo_mcp_confirmations_v1.
++-- Cada CREATE es simple: cualquier colisión aborta la transacción.
++-- El único ALTER TABLE habilita RLS sobre la tabla creada por esta misma
++-- transacción; nunca se aplica a un objeto preexistente.
++-- No se requiere service_role, ni secretos productivos, tarjeta o upgrade.
++
++begin;
++
++do $preflight$
++begin
++  if exists (
++    select 1 from pg_catalog.pg_namespace
++    where nspname = 'ugo_mcp_confirmations_v1'
++  ) then
++    raise exception 'UGO_MCP_SCHEMA_COLLISION' using errcode = '42P06';
++  end if;
++
++  if pg_catalog.to_regclass('ugo_mcp_confirmations_v1.records') is not null then
++    raise exception 'UGO_MCP_TABLE_COLLISION' using errcode = '42P07';
++  end if;
++
++  if exists (
++    select 1
++    from pg_catalog.pg_proc p
++    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
++    where n.nspname = 'public'
++      and p.proname in (
++        'ugo_mcp_confirmation_get_v1',
++        'ugo_mcp_confirmation_compare_and_put_v1'
++      )
++  ) then
++    raise exception 'UGO_MCP_FUNCTION_COLLISION' using errcode = '42P05';
++  end if;
++
++  if exists (
++    select 1 from pg_catalog.pg_policies
++    where schemaname = 'ugo_mcp_confirmations_v1'
++      and tablename = 'records'
++      and policyname = 'ugo_mcp_confirmations_v1_owner_isolation'
++  ) then
++    raise exception 'UGO_MCP_POLICY_COLLISION' using errcode = '42P05';
++  end if;
++end;
++$preflight$;
++
++create schema ugo_mcp_confirmations_v1;
++comment on schema ugo_mcp_confirmations_v1 is 'UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I';
++revoke all on schema ugo_mcp_confirmations_v1 from public, anon, authenticated, service_role;
++
++create table ugo_mcp_confirmations_v1.records (
+   operation_key text primary key,
+   owner_id uuid not null,
+   session_id uuid not null,
+   client_id uuid not null,
+   principal_tag text not null,
+-  record jsonb not null,
++  payload jsonb not null,
+   etag text not null default gen_random_uuid()::text,
+   revision bigint not null default 1,
+   created_at timestamptz not null default now(),
+   updated_at timestamptz not null default now(),
+-  constraint ugo_mcp_confirmations_key_format check (
++  constraint ugo_mcp_confirmations_v1_key_format check (
+     operation_key ~ '^[A-Za-z0-9_-]{43}$'
+   ),
+-  constraint ugo_mcp_confirmations_principal_format check (
++  constraint ugo_mcp_confirmations_v1_principal_format check (
+     principal_tag ~ '^[A-Za-z0-9_-]{43}$'
+   ),
+-  constraint ugo_mcp_confirmations_etag_format check (
++  constraint ugo_mcp_confirmations_v1_etag_format check (
+     etag ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+   ),
+-  constraint ugo_mcp_confirmations_revision_positive check (revision > 0),
+-  constraint ugo_mcp_confirmations_record_object check (jsonb_typeof(record) = 'object')
++  constraint ugo_mcp_confirmations_v1_revision_positive check (revision > 0),
++  constraint ugo_mcp_confirmations_v1_payload_object check (jsonb_typeof(payload) = 'object')
+ );
+ 
+--- RLS is defense in depth. There are deliberately no direct table grants to
+--- anon/authenticated; only the two security-definer RPCs below are executable.
+-alter table ugo_mcp_private.confirmations enable row level security;
+-revoke all on ugo_mcp_private.confirmations from public, anon, authenticated, service_role;
+-
+--- This is a one-time migration statement. If the policy already exists, stop
+--- and review rather than dropping or replacing an existing authorization rule.
+-create policy ugo_mcp_confirmations_owner_isolation
+-on ugo_mcp_private.confirmations
++-- Solely the table created above in this transaction; no existing table is altered.
++alter table ugo_mcp_confirmations_v1.records enable row level security;
++revoke all on ugo_mcp_confirmations_v1.records from public, anon, authenticated, service_role;
++
++create policy ugo_mcp_confirmations_v1_owner_isolation
++on ugo_mcp_confirmations_v1.records
+ for all to authenticated
+ using (
+   owner_id = auth.uid()
+@@ -56,9 +90,7 @@
+   and client_id = (nullif(auth.jwt() ->> 'client_id', ''))::uuid
+ );
+ 
+--- Read a snapshot. The function returns an envelope so a missing row is
+--- distinguishable from an authorization or transport failure.
+-create or replace function public.ugo_mcp_confirmation_get(
++create function public.ugo_mcp_confirmation_get_v1(
+   p_operation_key text,
+   p_principal_tag text,
+   p_user_id uuid,
+@@ -76,13 +108,16 @@
+   v_jwt jsonb := auth.jwt();
+   v_session uuid;
+   v_client uuid;
+-  v_row ugo_mcp_private.confirmations%rowtype;
++  v_row ugo_mcp_confirmations_v1.records%rowtype;
+ begin
+   if v_role is distinct from 'authenticated' or v_uid is null then
+     raise exception 'UGO_MCP_AUTHENTICATED_REQUIRED' using errcode = '42501';
+   end if;
+   v_session := (nullif(v_jwt ->> 'session_id', ''))::uuid;
+   v_client := (nullif(v_jwt ->> 'client_id', ''))::uuid;
++  if v_session is null or v_client is null then
++    raise exception 'UGO_MCP_IDENTITY_CLAIMS_REQUIRED' using errcode = '42501';
++  end if;
+   if p_user_id is distinct from v_uid
+      or p_session_id is distinct from v_session
+      or p_client_id is distinct from v_client then
+@@ -94,7 +129,7 @@
+   end if;
+ 
+   select c.* into v_row
+-  from ugo_mcp_private.confirmations c
++  from ugo_mcp_confirmations_v1.records c
+   where c.operation_key = p_operation_key;
+   if not found then
+     return jsonb_build_object('ok', true, 'value', null::jsonb, 'etag', 'null_etag');
+@@ -107,16 +142,13 @@
+   end if;
+   return jsonb_build_object(
+     'ok', true,
+-    'value', v_row.record,
++    'value', v_row.payload,
+     'etag', 'v1:' || v_row.etag
+   );
+ end;
+ $function$;
+ 
+--- Atomic compare-and-put. A per-key transaction advisory lock serializes the
+--- check and write; random ETags prevent ABA reuse after an administrative
+--- delete/reinsert. No business mutation is performed by this function.
+-create or replace function public.ugo_mcp_confirmation_compare_and_put(
++create function public.ugo_mcp_confirmation_compare_and_put_v1(
+   p_operation_key text,
+   p_principal_tag text,
+   p_user_id uuid,
+@@ -136,16 +168,20 @@
+   v_jwt jsonb := auth.jwt();
+   v_session uuid;
+   v_client uuid;
+-  v_row ugo_mcp_private.confirmations%rowtype;
++  v_row ugo_mcp_confirmations_v1.records%rowtype;
+   v_created_at bigint;
+   v_expires_at bigint;
+   v_consumed_at bigint;
++  v_now_ms bigint;
+ begin
+   if v_role is distinct from 'authenticated' or v_uid is null then
+     raise exception 'UGO_MCP_AUTHENTICATED_REQUIRED' using errcode = '42501';
+   end if;
+   v_session := (nullif(v_jwt ->> 'session_id', ''))::uuid;
+   v_client := (nullif(v_jwt ->> 'client_id', ''))::uuid;
++  if v_session is null or v_client is null then
++    raise exception 'UGO_MCP_IDENTITY_CLAIMS_REQUIRED' using errcode = '42501';
++  end if;
+   if p_user_id is distinct from v_uid
+      or p_session_id is distinct from v_session
+      or p_client_id is distinct from v_client then
+@@ -160,7 +196,6 @@
+     raise exception 'UGO_MCP_INVALID_ETAG' using errcode = '22023';
+   end if;
+ 
+-  -- Fail closed on any unexpected field, including raw principal fields.
+   if p_value is null or coalesce(jsonb_typeof(p_value), '') <> 'object' then
+     raise exception 'UGO_MCP_INVALID_RECORD' using errcode = '22023';
+   end if;
+@@ -203,12 +238,22 @@
+   v_created_at := (p_value ->> 'createdAt')::bigint;
+   v_expires_at := (p_value ->> 'expiresAt')::bigint;
+   if v_created_at < 0 or v_expires_at <= v_created_at
+-     or v_expires_at - v_created_at > 300000 then
++     or v_expires_at - v_created_at > 300000
++     or v_created_at > 9007199254740991
++     or v_expires_at > 9007199254740991 then
+     raise exception 'UGO_MCP_INVALID_EXPIRATION' using errcode = '22023';
+   end if;
+   if coalesce(jsonb_typeof(p_value -> 'mutation' -> 'updatedAt'), '') = 'number'
+-     and (p_value -> 'mutation' ->> 'updatedAt')::bigint < 0 then
++     and (
++       (p_value -> 'mutation' ->> 'updatedAt')::bigint < 0
++       or (p_value -> 'mutation' ->> 'updatedAt')::bigint > 9007199254740991
++     ) then
+     raise exception 'UGO_MCP_INVALID_MUTATION_TIME' using errcode = '22023';
++  end if;
++  v_now_ms := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;
++  if p_value ->> 'status' = 'pending'
++     and (v_created_at > v_now_ms or v_expires_at <= v_now_ms) then
++    raise exception 'UGO_MCP_CONFIRMATION_EXPIRED' using errcode = '22023';
+   end if;
+   if p_value ->> 'status' = 'pending' then
+     if p_value -> 'consumedAt' is distinct from 'null'::jsonb
+@@ -218,12 +263,15 @@
+     end if;
+   else
+     if coalesce(jsonb_typeof(p_value -> 'consumedAt'), '') <> 'number'
+-       or coalesce(jsonb_typeof(p_value -> 'mutation' -> 'updatedAt'), '') = 'number'
+-       and p_value -> 'mutation' ->> 'state' = 'not_started' then
++       or (
++         coalesce(jsonb_typeof(p_value -> 'mutation' -> 'updatedAt'), '') = 'number'
++         and p_value -> 'mutation' ->> 'state' = 'not_started'
++       ) then
+       raise exception 'UGO_MCP_INVALID_CONSUMED_RECORD' using errcode = '22023';
+     end if;
+     v_consumed_at := (p_value ->> 'consumedAt')::bigint;
+-    if v_consumed_at < v_created_at then
++    if v_consumed_at < v_created_at
++       or v_consumed_at > 9007199254740991 then
+       raise exception 'UGO_MCP_INVALID_CONSUMED_AT' using errcode = '22023';
+     end if;
+     if p_value -> 'mutation' ->> 'state' = 'not_started'
+@@ -237,10 +285,10 @@
+   end if;
+ 
+   perform pg_catalog.pg_advisory_xact_lock(
+-    pg_catalog.hashtextextended(p_operation_key, 0)
++    pg_catalog.hashtextextended('ugo_mcp_confirmations_v1:' || p_operation_key, 0)
+   );
+   select c.* into v_row
+-  from ugo_mcp_private.confirmations c
++  from ugo_mcp_confirmations_v1.records c
+   where c.operation_key = p_operation_key;
+ 
+   if not found then
+@@ -254,8 +302,8 @@
+         'current', jsonb_build_object('value', null::jsonb, 'etag', 'null_etag')
+       );
+     end if;
+-    insert into ugo_mcp_private.confirmations (
+-      operation_key, owner_id, session_id, client_id, principal_tag, record, etag
++    insert into ugo_mcp_confirmations_v1.records (
++      operation_key, owner_id, session_id, client_id, principal_tag, payload, etag
+     ) values (
+       p_operation_key, v_uid, v_session, v_client, p_principal_tag, p_value,
+       gen_random_uuid()::text
+@@ -271,75 +319,74 @@
+       return jsonb_build_object(
+         'ok', false,
+         'reason', 'precondition_failed',
+-        'current', jsonb_build_object('value', v_row.record, 'etag', 'v1:' || v_row.etag)
++        'current', jsonb_build_object('value', v_row.payload, 'etag', 'v1:' || v_row.etag)
+       );
+     end if;
+ 
+-    -- The RPC is callable by an authenticated user, so CAS alone is not enough:
+-    -- reject consumed -> pending resets and every backwards mutation transition.
+-    if v_row.record ->> 'status' = 'pending' then
+-      if v_row.record -> 'mutation' ->> 'state' is distinct from 'not_started'
+-         or v_row.record -> 'mutation' -> 'updatedAt' is distinct from 'null'::jsonb then
++    if v_row.payload ->> 'status' = 'pending' then
++      if v_row.payload -> 'mutation' ->> 'state' is distinct from 'not_started'
++         or v_row.payload -> 'mutation' -> 'updatedAt' is distinct from 'null'::jsonb then
+         raise exception 'UGO_MCP_INVALID_EXISTING_RECORD' using errcode = '22023';
+       end if;
+       if p_value ->> 'status' = 'pending' then
+-        -- A new begin may replace only a pending/not_started generation.
+-        if p_value ->> 'nonce' = v_row.record ->> 'nonce'
+-           or p_value ->> 'tool' is distinct from v_row.record ->> 'tool'
+-           or p_value ->> 'operationTag' is distinct from v_row.record ->> 'operationTag' then
++        if p_value ->> 'nonce' = v_row.payload ->> 'nonce'
++           or p_value ->> 'tool' is distinct from v_row.payload ->> 'tool'
++           or p_value ->> 'operationTag' is distinct from v_row.payload ->> 'operationTag' then
+           raise exception 'UGO_MCP_INVALID_REPLACEMENT' using errcode = '22023';
+         end if;
+       else
+-        -- Consumption keeps the generation and all operation bindings intact.
+-        if p_value ->> 'nonce' is distinct from v_row.record ->> 'nonce'
+-           or p_value ->> 'tool' is distinct from v_row.record ->> 'tool'
+-           or p_value ->> 'operationTag' is distinct from v_row.record ->> 'operationTag'
+-           or p_value ->> 'createdAt' is distinct from v_row.record ->> 'createdAt'
+-           or p_value ->> 'expiresAt' is distinct from v_row.record ->> 'expiresAt'
+-           or p_value -> 'mutation' ->> 'key' is distinct from v_row.record -> 'mutation' ->> 'key'
++        if p_value ->> 'nonce' is distinct from v_row.payload ->> 'nonce'
++           or p_value ->> 'tool' is distinct from v_row.payload ->> 'tool'
++           or p_value ->> 'operationTag' is distinct from v_row.payload ->> 'operationTag'
++           or p_value ->> 'createdAt' is distinct from v_row.payload ->> 'createdAt'
++           or p_value ->> 'expiresAt' is distinct from v_row.payload ->> 'expiresAt'
++           or p_value -> 'mutation' ->> 'key' is distinct from v_row.payload -> 'mutation' ->> 'key'
+            or p_value -> 'mutation' ->> 'state' is distinct from 'not_started'
+            or p_value -> 'mutation' -> 'updatedAt' is distinct from 'null'::jsonb then
+           raise exception 'UGO_MCP_INVALID_CONSUMPTION' using errcode = '22023';
+         end if;
++        if v_created_at > v_now_ms or v_expires_at <= v_now_ms
++           or v_consumed_at > v_now_ms then
++          raise exception 'UGO_MCP_CONFIRMATION_EXPIRED' using errcode = '22023';
++        end if;
+       end if;
+-    elsif v_row.record ->> 'status' = 'consumed' then
++    elsif v_row.payload ->> 'status' = 'consumed' then
+       if p_value ->> 'status' is distinct from 'consumed'
+-         or p_value ->> 'nonce' is distinct from v_row.record ->> 'nonce'
+-         or p_value ->> 'tool' is distinct from v_row.record ->> 'tool'
+-         or p_value ->> 'operationTag' is distinct from v_row.record ->> 'operationTag'
+-         or p_value ->> 'createdAt' is distinct from v_row.record ->> 'createdAt'
+-         or p_value ->> 'expiresAt' is distinct from v_row.record ->> 'expiresAt'
+-         or p_value ->> 'consumedAt' is distinct from v_row.record ->> 'consumedAt'
+-         or p_value -> 'mutation' ->> 'key' is distinct from v_row.record -> 'mutation' ->> 'key' then
++         or p_value ->> 'nonce' is distinct from v_row.payload ->> 'nonce'
++         or p_value ->> 'tool' is distinct from v_row.payload ->> 'tool'
++         or p_value ->> 'operationTag' is distinct from v_row.payload ->> 'operationTag'
++         or p_value ->> 'createdAt' is distinct from v_row.payload ->> 'createdAt'
++         or p_value ->> 'expiresAt' is distinct from v_row.payload ->> 'expiresAt'
++         or p_value ->> 'consumedAt' is distinct from v_row.payload ->> 'consumedAt'
++         or p_value -> 'mutation' ->> 'key' is distinct from v_row.payload -> 'mutation' ->> 'key' then
+         raise exception 'UGO_MCP_INVALID_CONSUMED_TRANSITION' using errcode = '22023';
+       end if;
+-      if p_value -> 'mutation' ->> 'state' = v_row.record -> 'mutation' ->> 'state' then
+-        -- Same-state writes are no-ops; they cannot rewrite audit timestamps.
++      if p_value -> 'mutation' ->> 'state' = v_row.payload -> 'mutation' ->> 'state' then
+         if p_value -> 'mutation' -> 'updatedAt' is distinct from
+-           v_row.record -> 'mutation' -> 'updatedAt' then
++           v_row.payload -> 'mutation' -> 'updatedAt' then
+           raise exception 'UGO_MCP_INVALID_MUTATION_NOOP' using errcode = '22023';
+         end if;
+       elsif not (
+-        (v_row.record -> 'mutation' ->> 'state' = 'not_started'
++        (v_row.payload -> 'mutation' ->> 'state' = 'not_started'
+          and p_value -> 'mutation' ->> 'state' in ('in_flight', 'not_requested', 'unknown'))
+         or
+-        (v_row.record -> 'mutation' ->> 'state' = 'in_flight'
++        (v_row.payload -> 'mutation' ->> 'state' = 'in_flight'
+          and p_value -> 'mutation' ->> 'state' in ('succeeded', 'failed', 'unknown'))
+       ) then
+         raise exception 'UGO_MCP_INVALID_MUTATION_TRANSITION' using errcode = '22023';
+       end if;
+-      if coalesce(jsonb_typeof(v_row.record -> 'mutation' -> 'updatedAt'), '') = 'number'
++      if coalesce(jsonb_typeof(v_row.payload -> 'mutation' -> 'updatedAt'), '') = 'number'
+          and coalesce(jsonb_typeof(p_value -> 'mutation' -> 'updatedAt'), '') = 'number'
+          and (p_value -> 'mutation' ->> 'updatedAt')::bigint
+-             < (v_row.record -> 'mutation' ->> 'updatedAt')::bigint then
++             < (v_row.payload -> 'mutation' ->> 'updatedAt')::bigint then
+         raise exception 'UGO_MCP_MUTATION_TIME_REGRESSION' using errcode = '22023';
+       end if;
+     else
+       raise exception 'UGO_MCP_INVALID_EXISTING_RECORD' using errcode = '22023';
+     end if;
+ 
+-    update ugo_mcp_private.confirmations c
+-    set record = p_value,
++    update ugo_mcp_confirmations_v1.records c
++    set payload = p_value,
+         etag = gen_random_uuid()::text,
+         revision = c.revision + 1,
+         updated_at = now()
+@@ -349,17 +396,58 @@
+ 
+   return jsonb_build_object(
+     'ok', true,
+-    'value', v_row.record,
++    'value', v_row.payload,
+     'etag', 'v1:' || v_row.etag
+   );
+ end;
+ $function$;
+ 
+-revoke all on function public.ugo_mcp_confirmation_get(text, text, uuid, uuid, uuid)
++-- Both functions and the table are created by this same migration owner.
++-- Any owner or SECURITY DEFINER mismatch aborts the whole transaction.
++do $verify_owners$
++declare
++  v_table_owner oid;
++  v_get_owner oid;
++  v_put_owner oid;
++  v_get_definer boolean;
++  v_put_definer boolean;
++begin
++  select c.relowner into strict v_table_owner
++  from pg_catalog.pg_class c
++  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
++  where n.nspname = 'ugo_mcp_confirmations_v1'
++    and c.relname = 'records'
++    and c.relkind = 'r';
++
++  select p.proowner, p.prosecdef into strict v_get_owner, v_get_definer
++  from pg_catalog.pg_proc p
++  join pg_catalog.pg_namespace n on n.oid = p.pronamespace
++  where n.nspname = 'public'
++    and p.proname = 'ugo_mcp_confirmation_get_v1';
++
++  select p.proowner, p.prosecdef into strict v_put_owner, v_put_definer
++  from pg_catalog.pg_proc p
++  join pg_catalog.pg_namespace n on n.oid = p.pronamespace
++  where n.nspname = 'public'
++    and p.proname = 'ugo_mcp_confirmation_compare_and_put_v1';
++
++  if v_table_owner is null
++     or v_get_owner is distinct from v_table_owner
++     or v_put_owner is distinct from v_table_owner
++     or v_get_definer is distinct from true
++     or v_put_definer is distinct from true then
++    raise exception 'UGO_MCP_OWNER_MISMATCH' using errcode = '42501';
++  end if;
++end;
++$verify_owners$;
++
++revoke all on function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid)
+   from public, anon, authenticated, service_role;
+-revoke all on function public.ugo_mcp_confirmation_compare_and_put(text, text, uuid, uuid, uuid, text, jsonb)
++revoke all on function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb)
+   from public, anon, authenticated, service_role;
+-grant execute on function public.ugo_mcp_confirmation_get(text, text, uuid, uuid, uuid)
++grant execute on function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid)
+   to authenticated;
+-grant execute on function public.ugo_mcp_confirmation_compare_and_put(text, text, uuid, uuid, uuid, text, jsonb)
++grant execute on function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb)
+   to authenticated;
++
++commit;
+
+--- /dev/null
++++ b/mcp/ugo-actions/proposals/supabase-confirmation-store-v1-rollback-revoke.sql
+@@ -0,0 +1,29 @@
++-- PROPUESTA LOCAL DE ROLLBACK SIN BORRADO — NO EJECUTAR.
++-- Revoca sólo los permisos de las dos funciones nuevas v1.
++-- La tabla, RLS y todos los metadatos de confirmaciones permanecen intactos.
++
++begin;
++
++do $rollback_guard$
++declare
++  v_marker text;
++begin
++  select pg_catalog.obj_description(n.oid, 'pg_namespace') into v_marker
++  from pg_catalog.pg_namespace n
++  where n.nspname = 'ugo_mcp_confirmations_v1';
++  if v_marker is distinct from 'UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I' then
++    raise exception 'UGO_MCP_ROLLBACK_NOT_OWNED' using errcode = '42501';
++  end if;
++  if pg_catalog.to_regprocedure('public.ugo_mcp_confirmation_get_v1(text,text,uuid,uuid,uuid)') is null
++     or pg_catalog.to_regprocedure('public.ugo_mcp_confirmation_compare_and_put_v1(text,text,uuid,uuid,uuid,text,jsonb)') is null then
++    raise exception 'UGO_MCP_ROLLBACK_FUNCTION_MISSING' using errcode = '42501';
++  end if;
++end;
++$rollback_guard$;
++
++revoke all on function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid)
++  from public, anon, authenticated, service_role;
++revoke all on function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb)
++  from public, anon, authenticated, service_role;
++
++commit;
+
+--- /dev/null
++++ b/mcp/ugo-actions/proposals/supabase-confirmation-store-v1-rollback.sql
+@@ -0,0 +1,46 @@
++-- PROPUESTA LOCAL DE ROLLBACK COMPLETO — NO EJECUTAR.
++-- ATENCIÓN: DROP TABLE elimina los metadatos de confirmaciones de este schema
++-- dedicado. No toca servicios, mensajes, matching ni tablas alertadas.
++-- Para preservar datos, usar primero el rollback-revoke y exportar si se requiere.
++-- No se usa CASCADE: cualquier dependencia desconocida aborta y revierte todo.
++
++begin;
++
++do $rollback_guard$
++declare
++  v_marker text;
++begin
++  select pg_catalog.obj_description(n.oid, 'pg_namespace') into v_marker
++  from pg_catalog.pg_namespace n
++  where n.nspname = 'ugo_mcp_confirmations_v1';
++  if v_marker is distinct from 'UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I' then
++    raise exception 'UGO_MCP_ROLLBACK_NOT_OWNED' using errcode = '42501';
++  end if;
++  if pg_catalog.to_regclass('ugo_mcp_confirmations_v1.records') is null then
++    raise exception 'UGO_MCP_ROLLBACK_TABLE_MISSING' using errcode = '42501';
++  end if;
++  if pg_catalog.to_regprocedure('public.ugo_mcp_confirmation_get_v1(text,text,uuid,uuid,uuid)') is null
++     or pg_catalog.to_regprocedure('public.ugo_mcp_confirmation_compare_and_put_v1(text,text,uuid,uuid,uuid,text,jsonb)') is null then
++    raise exception 'UGO_MCP_ROLLBACK_FUNCTION_MISSING' using errcode = '42501';
++  end if;
++  if (select count(*) from pg_catalog.pg_policies
++      where schemaname = 'ugo_mcp_confirmations_v1'
++        and tablename = 'records'
++        and policyname = 'ugo_mcp_confirmations_v1_owner_isolation') = 0 then
++    raise exception 'UGO_MCP_ROLLBACK_POLICY_MISSING' using errcode = '42501';
++  end if;
++end;
++$rollback_guard$;
++
++revoke all on function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid)
++  from public, anon, authenticated, service_role;
++revoke all on function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb)
++  from public, anon, authenticated, service_role;
++
++drop function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid);
++drop function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb);
++drop policy ugo_mcp_confirmations_v1_owner_isolation on ugo_mcp_confirmations_v1.records;
++drop table ugo_mcp_confirmations_v1.records;
++drop schema ugo_mcp_confirmations_v1;
++
++commit;
+
+--- a/mcp/ugo-actions/src/supabaseConfirmationStore.js
++++ b/mcp/ugo-actions/src/supabaseConfirmationStore.js
+@@ -208,7 +208,7 @@
+     async get(operationKey, context) {
+       assertOperationKey(operationKey);
+       const payload = await rpc(
+-        "ugo_mcp_confirmation_get",
++        "ugo_mcp_confirmation_get_v1",
+         { p_operation_key: operationKey },
+         context
+       );
+@@ -226,7 +226,7 @@
+       // JSON.stringify also rejects cycles and non-JSON values before network I/O.
+       JSON.stringify(value);
+       const payload = await rpc(
+-        "ugo_mcp_confirmation_compare_and_put",
++        "ugo_mcp_confirmation_compare_and_put_v1",
+         {
+           p_operation_key: operationKey,
+           p_expected_etag: expectedEtag,
+
+--- a/mcp/ugo-actions/test/supabase-confirmation-store.test.mjs
++++ b/mcp/ugo-actions/test/supabase-confirmation-store.test.mjs
+@@ -76,7 +76,7 @@
+     const snapshot = current
+       ? { value: current.value, etag: current.etag }
+       : { value: null, etag: NULL_ETAG };
+-    if (String(url).endsWith("/ugo_mcp_confirmation_get")) {
++    if (String(url).endsWith("/ugo_mcp_confirmation_get_v1")) {
+       return jsonResponse({ ok: true, ...snapshot });
+     }
+     if (body.p_expected_etag !== snapshot.etag) {
+@@ -113,7 +113,7 @@
+   });
+   assert.equal(calls.length, 1);
+   const [{ url, options }] = calls;
+-  assert.equal(url, `${SUPABASE_URL}/rest/v1/rpc/ugo_mcp_confirmation_get`);
++  assert.equal(url, `${SUPABASE_URL}/rest/v1/rpc/ugo_mcp_confirmation_get_v1`);
+   assert.equal(options.method, "POST");
+   assert.equal(options.redirect, "error");
+   assert.equal(options.headers.apikey, CONFIG.publishableKey);
+@@ -153,7 +153,8 @@
+       current: { value: RECORD, etag: ETAG },
+     },
+   ];
+-  const store = adapterWith(async (_url, options) => {
++  const store = adapterWith(async (url, options) => {
++    assert.equal(String(url), `${SUPABASE_URL}/rest/v1/rpc/ugo_mcp_confirmation_compare_and_put_v1`);
+     bodies.push(JSON.parse(options.body));
+     return jsonResponse(responses.shift());
+   });
+@@ -356,23 +357,85 @@
+   }
+ });
+ 
+-test("SQL proposal contains dedicated RLS/CAS controls and no privileged grant", () => {
++test("SQL proposal is strictly additive and uses dedicated v1 objects", () => {
+   const sql = readFileSync(
+     new URL("../proposals/supabase-confirmation-store-v1.sql", import.meta.url),
+     "utf8"
+   );
+-  assert.match(sql, /create table if not exists ugo_mcp_private\.confirmations/);
+-  assert.match(sql, /alter table ugo_mcp_private\.confirmations enable row level security/);
+-  assert.match(sql, /create policy ugo_mcp_confirmations_owner_isolation/);
++  assert.match(sql, /^begin;/m);
++  assert.match(sql, /^commit;$/m);
++  assert.match(sql, /create schema ugo_mcp_confirmations_v1;/);
++  assert.match(sql, /create table ugo_mcp_confirmations_v1\.records \(/);
++  assert.match(sql, /create function public\.ugo_mcp_confirmation_get_v1\(/);
++  assert.match(sql, /create function public\.ugo_mcp_confirmation_compare_and_put_v1\(/);
++  assert.match(sql, /create policy ugo_mcp_confirmations_v1_owner_isolation/);
++  assert.match(sql, /UGO_MCP_SCHEMA_COLLISION/);
++  assert.match(sql, /UGO_MCP_TABLE_COLLISION/);
++  assert.match(sql, /UGO_MCP_FUNCTION_COLLISION/);
++  assert.match(sql, /UGO_MCP_POLICY_COLLISION/);
++  assert.match(sql, /UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I/);
++  assert.doesNotMatch(sql, /create\s+or\s+replace\s+function/i);
++  assert.doesNotMatch(sql, /if\s+not\s+exists/i);
++  assert.doesNotMatch(sql, /\bdrop\b/i);
++  const alteredTables = [...sql.matchAll(/^alter\s+table\s+([^\s]+)/gim)].map(match => match[1]);
++  assert.deepEqual(alteredTables, ["ugo_mcp_confirmations_v1.records"]);
++  assert.match(sql, /alter table ugo_mcp_confirmations_v1\.records enable row level security/);
++  assert.match(sql, /revoke all on schema ugo_mcp_confirmations_v1 from public, anon, authenticated, service_role;/);
++  assert.match(sql, /revoke all on ugo_mcp_confirmations_v1\.records from public, anon, authenticated, service_role;/);
++  assert.doesNotMatch(sql, /grant\s+(all|select|insert|update|delete)\s+on\s+ugo_mcp_confirmations_v1\.records/i);
++  assert.doesNotMatch(sql, /private\.push_runtime_config|ugo_support_private\.config|public\.servicios|public\.mensajes/);
++});
++
++test("SQL proposal enforces identity, ACL, expiration, CAS and replay controls", () => {
++  const sql = readFileSync(
++    new URL("../proposals/supabase-confirmation-store-v1.sql", import.meta.url),
++    "utf8"
++  );
++  assert.match(sql, /security definer/);
++  assert.match(sql, /set search_path = pg_catalog/);
++  assert.match(sql, /auth\.role\(\)/);
++  assert.match(sql, /auth\.uid\(\)/);
++  assert.match(sql, /auth\.jwt\(\)/);
++  assert.equal((sql.match(/UGO_MCP_IDENTITY_CLAIMS_REQUIRED/g) || []).length, 2);
++  assert.match(sql, /v_row\.owner_id is distinct from v_uid/);
++  assert.match(sql, /v_row\.session_id is distinct from v_session/);
++  assert.match(sql, /v_row\.client_id is distinct from v_client/);
++  assert.match(sql, /v_row\.principal_tag is distinct from p_principal_tag/);
++  assert.match(sql, /UGO_MCP_OWNER_MISMATCH/);
++  assert.match(sql, /UGO_MCP_CONFIRMATION_EXPIRED/);
++  assert.match(sql, /clock_timestamp\(\)/);
+   assert.match(sql, /pg_catalog\.pg_advisory_xact_lock/);
+   assert.match(sql, /gen_random_uuid\(\)/);
+-  assert.match(sql, /auth\.uid\(\)/);
+-  assert.match(sql, /auth\.jwt\(\)/);
+   assert.match(sql, /UGO_MCP_INVALID_CREATION/);
+   assert.match(sql, /UGO_MCP_INVALID_CONSUMED_TRANSITION/);
+   assert.match(sql, /UGO_MCP_INVALID_MUTATION_TRANSITION/);
+-  assert.match(sql, /revoke all on ugo_mcp_private\.confirmations/);
++  assert.ok(sql.includes(`revoke all on function public.ugo_mcp_confirmation_get_v1(text, text, uuid, uuid, uuid)\n  from public, anon, authenticated, service_role;`));
++  assert.ok(sql.includes(`revoke all on function public.ugo_mcp_confirmation_compare_and_put_v1(text, text, uuid, uuid, uuid, text, jsonb)\n  from public, anon, authenticated, service_role;`));
++  assert.doesNotMatch(sql, /grant\s+execute[^;]*\bto\s+(anon|service_role|public)\b/i);
+   assert.doesNotMatch(sql, /grant\s+(all|select|insert|update|delete)[^;]*service_role/i);
+-  assert.doesNotMatch(sql, /grant\s+execute[^;]*service_role/i);
+-  assert.doesNotMatch(sql, /public\.servicios|public\.mensajes|public\.push_runtime_config|ugo_support_private\.config/);
+-});
++  assert.doesNotMatch(sql, /private\.push_runtime_config|ugo_support_private\.config|public\.servicios|public\.mensajes/);
++});
++
++test("Rollback proposals are guarded and limited to new v1 objects", () => {
++  const revokeOnly = readFileSync(
++    new URL("../proposals/supabase-confirmation-store-v1-rollback-revoke.sql", import.meta.url),
++    "utf8"
++  );
++  const full = readFileSync(
++    new URL("../proposals/supabase-confirmation-store-v1-rollback.sql", import.meta.url),
++    "utf8"
++  );
++  for (const sql of [revokeOnly, full]) {
++    assert.match(sql, /UGO_MCP_ROLLBACK_NOT_OWNED/);
++    assert.match(sql, /UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I/);
++    assert.doesNotMatch(sql, /if\s+not\s+exists/i);
++    assert.doesNotMatch(sql, /private\.push_runtime_config|ugo_support_private\.config|public\.servicios|public\.mensajes/);
++    assert.doesNotMatch(sql, /^\s*drop\b[^;]*\bcascade\b/gim);
++  }
++  assert.doesNotMatch(revokeOnly, /^\s*drop\s+(table|schema|function|policy)\b/gim);
++  assert.match(revokeOnly, /revoke all on function public\.ugo_mcp_confirmation_get_v1/);
++  assert.match(full, /UGO_MCP_ROLLBACK_TABLE_MISSING/);
++  assert.match(full, /drop function public\.ugo_mcp_confirmation_get_v1/);
++  assert.match(full, /drop table ugo_mcp_confirmations_v1\.records/);
++  assert.match(full, /drop schema ugo_mcp_confirmations_v1;/);
++});
+
+--- a/docs/ENTREGA_I_SUPABASE_TEST_PREP.md
++++ b/docs/ENTREGA_I_SUPABASE_TEST_PREP.md
+@@ -15,27 +15,30 @@
+ - `mcp/ugo-actions/src/supabaseConfirmationStore.js`: adaptador REST para los dos RPC propuestos. Valida destino TEST, clave pública no privilegiada, principal HTTP completo, ETag, respuestas y timeouts. El token viaja sólo en `Authorization`; no se guarda en el cuerpo RPC ni en logs.
+ - `mcp/ugo-actions/src/confirmation.js`: el manager pasa el contexto de autenticación actual a `get` y `compareAndPut` sólo cuando el store declara `requiresPrincipalContext: true`; los adaptadores legacy no reciben principals en claro.
+ - `mcp/ugo-actions/src/confirmationStore.js`: contrato opcional de contexto con opt-in explícito y soporte para errores ambiguos. Los wrappers deben conservar esa marca si delegan al adaptador Supabase.
+-- `mcp/ugo-actions/proposals/supabase-confirmation-store-v1.sql`: propuesta de una sola vez, fuera de `supabase/migrations`, para no aplicarse accidentalmente.
++- `mcp/ugo-actions/proposals/supabase-confirmation-store-v1.sql`: propuesta aditiva versionada, fuera de `supabase/migrations`, para no aplicarse accidentalmente.
++- `mcp/ugo-actions/proposals/supabase-confirmation-store-v1-rollback-revoke.sql`: rollback sin borrado de datos.
++- `mcp/ugo-actions/proposals/supabase-confirmation-store-v1-rollback.sql`: rollback completo protegido para únicamente los objetos nuevos v1.
+ - `mcp/ugo-actions/test/supabase-confirmation-store.test.mjs`: pruebas unitarias y controles estáticos del contrato SQL.
+ - `docs/ENTREGA_I_RLS_PROTECTION_PLAN.md`: plan separado para las dos tablas alertadas; no aplicado.
+ 
+ ## Diseño de la propuesta
+ 
+-- Tabla dedicada `ugo_mcp_private.confirmations`; no se reutilizan `servicios`, mensajes, matching, ni tablas de configuración.
+-- RPC `ugo_mcp_confirmation_get` y `ugo_mcp_confirmation_compare_and_put`, ambos `security definer` con `search_path=pg_catalog`, role JWT `authenticated` y comprobación de `auth.uid()`/`auth.jwt()`.
+-- Propiedad por `owner_id`, `session_id` y `client_id`; además se valida `principalTag`. Las columnas guardan UUIDs de autorización, no tokens ni claves HMAC.
++- Tabla dedicada `ugo_mcp_confirmations_v1.records`; no se reutilizan `servicios`, mensajes, matching, ni tablas de configuración.
++- RPC `ugo_mcp_confirmation_get_v1` y `ugo_mcp_confirmation_compare_and_put_v1`, ambos `security definer` con `search_path=pg_catalog`, rol JWT `authenticated` y comprobación de `auth.uid()`/`auth.jwt()`.
++- Propiedad por `owner_id`, `session_id` y `client_id`; además se valida `principalTag` y se rechazan claims de sesión/cliente ausentes. Las columnas guardan UUIDs de autorización, no tokens ni claves HMAC.
+ - RLS habilitado, política de propiedad y ausencia de grants directos a la tabla para `public`, `anon`, `authenticated` y `service_role`. Los RPC se revocan de esos roles y sólo se concede `execute` a `authenticated`.
+-- CAS atómico con bloqueo transaccional por `operationKey` y ETag aleatorio `v1:<uuid>`. `null_etag` se reserva para crear un registro inexistente.
++- CAS atómico con bloqueo transaccional por `operationKey` y ETag UUIDv4 `etag`. `null_etag` se reserva para crear un registro inexistente.
++- Rollbacks limitados a schema/tabla/functions v1 nuevas, con marker `UGO_MCP_CONFIRMATIONS_V1_ENTREGA_I`; el rollback revoke no elimina datos. Ninguno fue ejecutado.
+ - Guardas SQL para impedir creación forjada de registros consumidos, reinicio `consumed -> pending`, cambios de generación durante consumo y transiciones de mutación hacia atrás.
+ - El JSON del registro conserva los campos existentes del manager: version, operationKey, nonce, principalTag, tool, operationTag, status, tiempos y mutation. No guarda argumentos canónicos, tokens ni secreto HMAC.
+ - HMAC, nonce, TTL y consumo single-use siguen en el manager; el RPC no realiza la mutación de negocio ni la idempotencia de `servicios`/mensajes.
+ 
+ ## Pruebas locales
+ 
+-- `npm run check && npm test` en `mcp/ugo-actions`: **329/329 PASS** en la ejecución final. La suite específica del adaptador dio **9/9 PASS**, incluida la composición de dos managers/adaptadores independientes con SDK real sobre un backend RPC sintético de prueba unitaria.
++- `npm run check && npm test` en `mcp/ugo-actions`: **331/331 PASS** en la ejecución final. La suite específica del adaptador dio **11/11 PASS**, incluida la composición de dos managers/adaptadores independientes con SDK real sobre un backend RPC sintético de prueba unitaria.
+ - `node --check` de `confirmation.js`, `confirmationStore.js` y `supabaseConfirmationStore.js`: **PASS**.
+ - Las pruebas del adaptador usan `fetch` sintético: validan URL, headers, contexto por request, CAS/conflicto, errores ambiguos y timeout. **No son evidencia de integración remota.**
+-- El control estático del SQL verifica RLS, revocaciones, CAS y guards; **no ejecuta PostgreSQL ni valida el esquema remoto**.
++- El control estático del SQL verifica aislamiento aditivo, RLS, revocaciones, CAS y guards; **no ejecuta PostgreSQL ni valida el esquema remoto**.
+ - SDK MCP real 2.1.0 sigue presente en `mcp/ugo-actions/node_modules`; las suites H existentes incluyen sus pruebas con SDK real. OAuth/PKCE real y revocación entre dos cuentas siguen pendientes de una prueba remota.
+ 
+ ## Pendiente de autorización y acceso
+

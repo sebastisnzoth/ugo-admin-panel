@@ -1,6 +1,7 @@
 import {
   UgoMcpError,
   requestHeaders,
+  backendFetch,
 } from "./currentJob.js";
 import {
   authorizeActor,
@@ -166,8 +167,9 @@ async function readExistingRating(parsed, service, config, fetchImpl) {
 
   let response;
   try {
-    response = await fetchImpl(
+    response = await backendFetch(fetchImpl,
       `${config.supabaseUrl}/rest/v1/resenas?${params.toString()}`,
+      config,
       {
         method: "GET",
         headers: requestHeaders(config),
@@ -235,8 +237,9 @@ async function insertRating(parsed, service, config, fetchImpl) {
   let response;
 
   try {
-    response = await fetchImpl(
+    response = await backendFetch(fetchImpl,
       `${config.supabaseUrl}/rest/v1/resenas`,
+      config,
       {
         method: "POST",
         headers: {

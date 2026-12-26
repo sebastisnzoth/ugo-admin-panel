@@ -1,0 +1,5 @@
+# Local proposal only; no function has been deployed from this file.
+# Keep this block limited to the new function. Other functions retain their
+# existing platform configuration and are not modified by this delivery.
+[functions.ugo-mcp]
+verify_jwt = false

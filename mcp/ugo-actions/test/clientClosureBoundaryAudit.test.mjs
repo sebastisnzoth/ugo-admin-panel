@@ -4,8 +4,9 @@ import {readFile} from 'node:fs/promises'
 
 const read=path=>readFile(new URL(`../../../${path}`,import.meta.url),'utf8')
 
-const [ui,migration,multiJobFlow,readme]=await Promise.all([
+const [ui,actions,migration,multiJobFlow,readme]=await Promise.all([
  read('src/features/client/order/ClientCompletionReview.tsx'),
+ read('src/features/client/services/clientActionService.ts'),
  read('supabase/migrations/20260920050000_fix_client_cash_close_sensitive_counter.sql'),
  read('supabase/migrations/20260918_provider_multi_jobs_cash_close_flow.sql'),
  read('mcp/ugo-actions/README.md'),
@@ -24,9 +25,12 @@ const electronicApproval=approval.slice(electronicApprovalStart)
 
 const cashClose=migration.slice(cashCloseStart)
 
-test('client closure UI exposes approval and cash-paid as separate exact-service RPCs',()=>{
- assert.match(ui,/rpc\('aprobar_servicio',\{p_servicio_id:id\}\)/)
- assert.match(ui,/rpc\('confirmar_pago_efectivo_cliente',\{p_servicio_id:id\}\)/)
+test('client closure UI delegates approval and cash-paid to separate exact-service boundaries',()=>{
+ assert.match(ui,/approvePendingClientService\(supabase,userId,service\.id\)/)
+ assert.match(ui,/confirmApprovedCashClientService\(supabase,userId,service\.id\)/)
+ assert.match(actions,/rpc\('aprobar_servicio',\{p_servicio_id:row\.id\}\)/)
+ assert.match(actions,/rpc\('aprobar_trabajo_sin_pago',\{p_servicio_id:row\.id\}\)/)
+ assert.match(actions,/rpc\('confirmar_pago_efectivo_cliente',\{p_servicio_id:row\.id\}\)/)
  assert.match(ui,/\.eq\('id',serviceId\)\.in\('estado',\['esperando_aprobacion','completado'\]\)/)
  assert.match(ui,/\.eq\('cliente_id',uid\)/)
 })

@@ -1,6 +1,7 @@
 import {
   UgoMcpError,
   requestHeaders,
+  backendFetch,
 } from "./currentJob.js";
 import {
   authorizeActor,
@@ -92,8 +93,9 @@ function reconcileRouteState(row, parsed) {
 async function callStartRouteRpc(parsed, config, fetchImpl) {
   let response;
   try {
-    response = await fetchImpl(
+    response = await backendFetch(fetchImpl,
       `${config.supabaseUrl}/rest/v1/rpc/avanzar_servicio`,
+      config,
       {
         method: "POST",
         headers: {

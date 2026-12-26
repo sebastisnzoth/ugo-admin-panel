@@ -13,10 +13,10 @@ const PROVIDER_ID = "22222222-2222-4222-8222-222222222222";
 const SERVICE_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const baseEnv = {
-  UGO_MCP_SUPABASE_URL: "https://trfsjuseqjxlhrxuvdsm.supabase.co",
+  UGO_MCP_SUPABASE_URL: "https://tmossnqfwfwjrtzwcbmm.supabase.co",
   UGO_MCP_SUPABASE_PUBLISHABLE_KEY: "publishable-test-key",
   UGO_MCP_USER_ACCESS_TOKEN: "user-session-token",
-  UGO_MCP_EXPECTED_PROJECT_REF: "trfsjuseqjxlhrxuvdsm",
+  UGO_MCP_EXPECTED_PROJECT_REF: "tmossnqfwfwjrtzwcbmm",
 };
 
 function response(body, status = 200) {
@@ -277,6 +277,38 @@ test("job history usa ownership distinto para cliente y proveedor", async () => 
   assert.equal(providerUrl.searchParams.get("proveedor_id"), `eq.${PROVIDER_ID}`);
   assert.equal("cliente_id" in clientResult.services[0], false);
   assert.equal("proveedor_id" in providerResult.services[0], false);
+});
+
+test("saved places y history rechazan respuestas con ownership ausente o cruzada", async () => {
+  const places = makeFetch({
+    authId: CLIENT_ID,
+    userRow: { id: CLIENT_ID, tipo: "cliente", activo: true },
+  });
+  const hostilePlaces = async (url, options) => {
+    if (new URL(String(url)).pathname === "/rest/v1/direcciones_cliente") {
+      return response([{ id: "44444444-4444-4444-8444-444444444444", etiqueta: "ajeno" }]);
+    }
+    return places.fetchImpl(url, options);
+  };
+  await assert.rejects(
+    () => getSavedPlaces({ userId: CLIENT_ID, role: "client" }, { env: baseEnv, fetchImpl: hostilePlaces }),
+    error => error?.code === "saved_place_scope_mismatch"
+  );
+
+  const history = makeFetch({
+    authId: CLIENT_ID,
+    userRow: { id: CLIENT_ID, tipo: "cliente", activo: true },
+  });
+  const hostileHistory = async (url, options) => {
+    if (new URL(String(url)).pathname === "/rest/v1/servicios") {
+      return response([{ id: SERVICE_ID, cliente_id: PROVIDER_ID }]);
+    }
+    return history.fetchImpl(url, options);
+  };
+  await assert.rejects(
+    () => getJobHistory({ userId: CLIENT_ID, role: "client" }, { env: baseEnv, fetchImpl: hostileHistory }),
+    error => error?.code === "history_scope_mismatch"
+  );
 });
 
 test("identidad autenticada distinta corta antes de leer recursos", async () => {

@@ -7,7 +7,8 @@ a dedicated Neon TEST database and the Asaas **Sandbox** base URL.
 
 - `GET /api/health`: no secrets; confirms isolated read-only DB health and
   whether the authenticated TEST write capability is configured.
-- `POST /api/webhook`: Asaas Sandbox authenticated event inbox (Preview only). Requires the `asaas-access-token` header to match `ASAAS_SANDBOX_WEBHOOK_TOKEN` (minimum 32 characters), and durably stores event IDs with idempotency. A `200` confirms receipt/storage **only**, not settlement or a completed checkout. Configure the HTTPS Preview URL and identical token in Asaas Sandbox → Webhooks after deploying and confirming TEST isolation. Never configure UGO Arena PROD here.\n- `GET /api/wallets?account=issuer`: operator bearer token required;
+- `POST /api/webhook`: Asaas Sandbox authenticated event inbox (Preview only). Requires the `asaas-access-token` header to match `ASAAS_SANDBOX_WEBHOOK_TOKEN` (minimum 32 characters), and durably stores event IDs with idempotency. A `200` confirms receipt/storage **only**, not settlement or a completed checkout. Configure the HTTPS Preview URL and identical token in Asaas Sandbox → Webhooks after deploying and confirming TEST isolation. Never configure UGO Arena PROD here.
+- `GET /api/wallets?account=issuer`: operator bearer token required;
   authenticated Asaas issuer-wallet verification.
 - `GET /api/customers`: operator bearer token required; returns the unique
   existing Asaas Sandbox customer ID only if unambiguous.
@@ -17,7 +18,8 @@ a dedicated Neon TEST database and the Asaas **Sandbox** base URL.
     makes **at most one** Asaas POST charge and persists its ID before returning
     the official QR. Repeated requests reuse an existing PENDING charge or fail
     closed if a previous result was uncertain.
-  - `get_qr`: operator-authenticated read-only retrieval of the original QR Pix and copia-e-cola for a locally linked charge that Asaas still reports as `PENDING`. Never creates another charge, never returns a payable QR after `RECEIVED`, and never updates a balance. This response contains payment material; keep it out of logs and expose it only to authorized TEST operators.\n  - `confirm`: independently reads the registered Asaas charge, locks the
+  - `get_qr`: operator-authenticated read-only retrieval of the original QR Pix and copia-e-cola for a locally linked charge that Asaas still reports as `PENDING`. Never creates another charge, never returns a payable QR after `RECEIVED`, and never updates a balance. This response contains payment material; keep it out of logs and expose it only to authorized TEST operators.
+  - `confirm`: independently reads the registered Asaas charge, locks the
     confirmation locally, sends Sandbox-only payment confirmation and then
     rereads Asaas.
   - `reconcile`: authenticated remote readback and isolated Neon status update,
@@ -104,8 +106,12 @@ historical single synthetic R$100 fixture.
 - `UGO_TEST_OPERATOR_TOKEN` (secret)
 - `UGO_NEON_TEST_READONLY_URL` (restricted role, health)
 - `UGO_NEON_TEST_WRITE_URL` (restricted TEST-only role; never PROD)
+- `UGO_NEON_TEST_EXPECTED_HOST` (exact Neon hostname, without scheme/port/path; required for remote connections)
+- `UGO_NEON_TEST_ALLOW_LOCAL=true` only for an explicit loopback/socket development exception; it never relaxes a remote host or TLS check
+- Both remote URLs must use PostgreSQL, database `neondb`, and `sslmode=require`, `verify-full` or `verify-ca`; host/query overrides are rejected before `pg.Client` connects
 - `UGO_PIX_TEST_SERVICE_ID` (synthetic Faxina fixture, exactly R$100)
-- `ASAAS_SANDBOX_API_KEY` (secret)\n- `ASAAS_SANDBOX_WEBHOOK_TOKEN` (separate secret, identical to the Sandbox webhook authentication token; Preview only)
+- `ASAAS_SANDBOX_API_KEY` (secret)
+- `ASAAS_SANDBOX_WEBHOOK_TOKEN` (separate secret, identical to the Sandbox webhook authentication token; Preview only)
 - `UGO_ASAAS_ISSUER_WALLET_ID` (validated with authenticated Asaas API)
 
 There is **no** provider wallet, no external Asaas Split, no provider payout,

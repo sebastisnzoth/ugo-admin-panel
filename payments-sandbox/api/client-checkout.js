@@ -6,6 +6,7 @@
 import pg from 'pg'
 import {UUID,TEST_SUPABASE_URL,isApprovedOrigin,authorizedProviderService,
  verifiedIntentForService,verifiedProcessorPayment} from '../lib/providerPixProof.js'
+import {validateNeonTestDatabaseUrl} from '../lib/neonTestDestination.js'
 const{Client}=pg
 const respond=(res,status,body)=>{
  res.statusCode=status
@@ -34,6 +35,9 @@ export default async function handler(req,res){
     !process.env.ASAAS_SANDBOX_API_KEY||
     !process.env.UGO_PIX_APPROVED_PILOT_SERVICE_IDS)
   return respond(res,503,{error:'client_checkout_not_configured'})
+ let neonConnectionString
+ try{neonConnectionString=validateNeonTestDatabaseUrl(process.env.UGO_NEON_TEST_READONLY_URL).connectionString}
+ catch{return respond(res,503,{error:'client_checkout_not_configured'})}
  const serviceId=req.query?.serviceId
  if(typeof serviceId!=='string'||!UUID.test(serviceId))
   return respond(res,400,{error:'invalid_service_id'})
@@ -60,7 +64,7 @@ export default async function handler(req,res){
      !authorizedProviderService(service,service.proveedor_id,serviceId,
       process.env.UGO_PIX_APPROVED_PILOT_SERVICE_IDS))
    return respond(res,403,{error:'service_not_authorized_for_pix_pilot'})
-  db=new Client({connectionString:process.env.UGO_NEON_TEST_READONLY_URL,
+  db=new Client({connectionString:neonConnectionString,
    connectionTimeoutMillis:5000,query_timeout:5000,statement_timeout:5000})
   await db.connect()
   const role=await db.query('select current_database() as db,current_user as role')

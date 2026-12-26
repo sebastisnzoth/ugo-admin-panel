@@ -1,0 +1,20 @@
+PASS adaptador usa GET v1
+PASS adaptador usa CAS v1
+PASS adaptador envía contexto principal común
+PASS adaptador envía ETag, payload y writeProof
+PASS SQL GET firma de 5 argumentos — ["p_operation_key text","p_principal_tag text","p_user_id uuid","p_session_id uuid","p_client_id uuid"]
+PASS SQL CAS firma de 8 argumentos — ["p_operation_key text","p_principal_tag text","p_user_id uuid","p_session_id uuid","p_client_id uuid","p_expected_etag text","p_value jsonb","p_write_proof text"]
+PASS rollback revoke: guarda firma GET
+PASS rollback revoke: guarda firma CAS
+PASS rollback revoke: revoca las mismas firmas
+PASS rollback completo: guarda firma GET
+PASS rollback completo: guarda firma CAS
+PASS rollback completo: revoca las mismas firmas
+PASS rollback completo elimina las mismas firmas
+PASS SQL no usa CREATE OR REPLACE
+PASS SQL no usa IF NOT EXISTS
+PASS SQL conserva null_etag antes de lower()
+PASS SQL contiene columna write_proof
+PASS SQL no devuelve write_proof en los envelopes RPC — envelopes=6
+RESULTADO=PASS FALLOS=0
+ALCANCE=inspeccion estatica local; no se ejecuto SQL ni se consulto el backend

@@ -1,5 +1,6 @@
 import { timingSafeEqual, randomInt } from 'node:crypto'
 import pg from 'pg'
+import {validateNeonTestDatabaseUrl} from '../lib/neonTestDestination.js'
 const { Client } = pg
 const BASE = 'https://api-sandbox.asaas.com/v3'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -101,7 +102,8 @@ async function prepareCustomer(){
   financialWritesPerformed:false,sandboxCustomerUpdated:true}
 }
 async function dbConnect(){
- const db=new Client({connectionString:process.env.UGO_NEON_TEST_WRITE_URL,
+ const connectionString=validateNeonTestDatabaseUrl(process.env.UGO_NEON_TEST_WRITE_URL).connectionString
+ const db=new Client({connectionString,
   connectionTimeoutMillis:6000,query_timeout:6000,statement_timeout:6000})
  await db.connect()
  const meta=await db.query(`select current_database() as db,current_user as role,

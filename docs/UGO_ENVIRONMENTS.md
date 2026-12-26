@@ -32,6 +32,12 @@ npm run lint
 
 Los tests contractuales también preservan este mapa para evitar que un refactor vuelva a mezclar ambientes silenciosamente.
 
+## UGO Actions MCP HTTP
+
+El endpoint local/de TEST es `/api/mcp`, reescrito al handler existente `/api/test?ugo_mcp=1`; no agrega una función Vercel adicional. Usa el mismo project ref TEST y una clave publicable, nunca `service_role`.
+
+Antes de configurarlo en Vercel hay que confirmar visiblemente el ref Supabase `tmossnqfwfwjrtzwcbmm` y el proyecto/destino Vercel TEST. `UGO_MCP_RESOURCE_URL` debe ser la URL pública exacta de `/api/mcp` y, si está configurada, es autoritaria para Host/discovery; como alternativa explícita se puede usar `UGO_MCP_ALLOWED_HOSTS` con hosts exactos. `UGO_MCP_ALLOW_WRITES` permanece en `false` salvo allowlist explícita de clientes OAuth. La configuración completa y el gate de RLS por `client_id` están documentados en `mcp/ugo-actions/README.md`.
+
 ## Promoción a producción
 
 La promoción no consiste en cambiar un string de forma ad hoc. Requiere release explícito, migrations revisadas, backup/rollback readiness, smoke tests y verificación de auth/pagos/permisos. Hasta entonces, producción permanece aislada del ciclo TEST.

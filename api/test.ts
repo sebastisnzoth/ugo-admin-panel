@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import handleMcpRequest from '../mcp/ugo-actions/src/vercel.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://tmossnqfwfwjrtzwcbmm.supabase.co'
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || ''
@@ -350,6 +351,7 @@ async function disputeAi(req:any,res:any){try{
  }catch(error:any){console.error('UGO dispute analysis failed',error);const status=Number(error?.status)||500;return res.status(status>=400&&status<600?status:500).json({error:error instanceof Error?error.message:'No se pudo analizar la disputa.'})}}
 
 export default async function handler(req:any,res:any){
+ if(String(req.query?.ugo_mcp||'')==='1')return handleMcpRequest(req,res)
  res.setHeader('Cache-Control','no-store');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','authorization, content-type');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');const requestOrigin=String(req.headers?.origin||'').trim(),corsOrigin=allowedBrowserOrigin(req);if(corsOrigin)res.setHeader('Access-Control-Allow-Origin',corsOrigin);if(req.method==='OPTIONS')return requestOrigin&&!corsOrigin?res.status(403).end():res.status(200).end();if(String(req.query?.ugo_autonomy_model||'')==='1')return autonomyOpenRouter(req,res);const calendarAction=String(req.query?.ugo_calendar||'');if(calendarAction)return googleCalendar(req,res,calendarAction);if(req.method==='POST'&&String(req.query?.ugo_dispute_ai||'')==='1')return disputeAi(req,res);if(req.method==='GET'&&req.query?.code&&req.query?.state)return mercadoPagoOAuth(req,res);if(String(req.query?.mp_oauth||'')==='1')return mercadoPagoOAuth(req,res);if(req.method==='GET'&&String(req.query?.health||'')==='1')return geminiHealth(res);if(req.method==='POST'&&String(req.query?.routing||'')==='1')return routing(req,res);if(req.method==='POST'&&String(req.query?.ugo_debt||'')==='1')return providerUgoDebtPayment(req,res);if(req.method!=='POST')return res.status(405).json({error:'Método no permitido'})
  try{
   const token=bearer(req);if(!token)return res.status(401).json({error:'Sesión requerida'});const geminiKey=process.env.GEMINI_API_KEY?.trim();if(!geminiKey)return res.status(503).json({error:'GEMINI_API_KEY no está configurada en Vercel'})

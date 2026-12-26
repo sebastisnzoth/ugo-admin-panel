@@ -27,13 +27,15 @@ if [ -z "${HIVE_TEST_DATABASE_URL:-}" ]; then
   echo "ERROR: falta HIVE_TEST_DATABASE_URL (secreto de entorno; nunca en el repositorio)." >&2
   exit 1
 fi
-# El destino debe ser la base Neon de Hive. Se rechaza Arena/Supabase antes de conectar.
-case "$HIVE_TEST_DATABASE_URL" in
-  *supabase.co*|*supabase.com*|*trfsjuseqjxlhrxuvdsm*|*tmossnqfwfwjrtzwcbmm*)
-    echo "ERROR: el destino apunta a UGO Arena/Supabase. Hive no migra Arena." >&2; exit 1;;
-  *neon.tech*|*localhost*|*127.0.0.1*|*%2Ftmp*|*host=/tmp*) ;;
-  *) echo "ERROR: destino no reconocido como Neon/Postgres local autorizado." >&2; exit 1;;
-esac
+# El destino debe ser la base Neon de Hive. El validador comprueba protocolo,
+# hostname exacto, base, parámetros de conexión y SSL antes de cualquier psql.
+# En remoto exige HIVE_NEON_TEST_EXPECTED_HOST; loopback/socket requiere
+# HIVE_ALLOW_LOCAL=true y no puede overridear un host remoto.
+command -v node >/dev/null || { echo "ERROR: falta node para validar el destino." >&2; exit 1; }
+if ! printf '%s' "$HIVE_TEST_DATABASE_URL" | node "$DIR/validate-destination.mjs"; then
+  echo "ERROR: destino Neon TEST inválido o no autorizado; no se invocará psql." >&2
+  exit 1
+fi
 command -v psql >/dev/null || { echo "ERROR: falta psql (postgresql-client)." >&2; exit 1; }
 
 # PGOPTIONS transporta los parámetros de la puerta de destino; nunca viajan por argv.

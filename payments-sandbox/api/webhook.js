@@ -6,6 +6,7 @@ import { timingSafeEqual, createHash } from 'node:crypto'
 import pg from 'pg'
 import {waitUntil} from '@vercel/functions'
 import {reconcileInboxEvent} from '../lib/reconcileInboxEvent.js'
+import {validateNeonTestDatabaseUrl} from '../lib/neonTestDestination.js'
 const {Client}=pg
 const ID=/^[a-zA-Z0-9_-]{1,160}$/
 const eventIdValid=x=>typeof x==='string'&&x.length>0&&x.length<=160&&
@@ -27,9 +28,11 @@ function matchToken(actual,expected){
 // waitUntil keeps the Vercel function alive after acknowledging delivery.
 // Failed jobs remain in the durable inbox for operator process_webhook replay.
 async function processPersistedEvent(eventId){
- const db=new Client({connectionString:process.env.UGO_NEON_TEST_WRITE_URL,
-  connectionTimeoutMillis:6000,query_timeout:6000,statement_timeout:6000})
+ let db
  try{
+  const connectionString=validateNeonTestDatabaseUrl(process.env.UGO_NEON_TEST_WRITE_URL).connectionString
+  db=new Client({connectionString,
+   connectionTimeoutMillis:6000,query_timeout:6000,statement_timeout:6000})
   await db.connect()
   const meta=await db.query(`select current_database() as db,current_user as role,
    pg_has_role(current_user,'neon_superuser','member') as privileged`)
@@ -49,7 +52,7 @@ async function processPersistedEvent(eventId){
  }catch{
   // No customer data or processor payloads in logs; the event remains durable.
   console.warn('UGO_PIX_WEBHOOK_RECONCILIATION_REQUIRES_REPLAY')
- }finally{await db.end().catch(()=>{})}
+ }finally{if(db)await db.end().catch(()=>{})}
 }
 
 export default async function handler(req,res){
@@ -61,6 +64,8 @@ export default async function handler(req,res){
   return send(res,503,{error:'sandbox_backend_not_configured'})
  if(!matchToken(req.headers['asaas-access-token'],process.env.ASAAS_SANDBOX_WEBHOOK_TOKEN))
   return send(res,401,{error:'unauthorized'})
+ try{validateNeonTestDatabaseUrl(process.env.UGO_NEON_TEST_WRITE_URL)}
+ catch{return send(res,503,{error:'sandbox_backend_not_configured'})}
  // Vercel parses application/json by default. Bound the original request length
  // when available and also the serialized body to avoid oversized inbox payloads.
  const length=Number(req.headers['content-length']||0)
@@ -76,7 +81,8 @@ export default async function handler(req,res){
   return send(res,400,{error:'invalid_event'})
  let db
  try{
-  db=new Client({connectionString:process.env.UGO_NEON_TEST_WRITE_URL,
+  const connectionString=validateNeonTestDatabaseUrl(process.env.UGO_NEON_TEST_WRITE_URL).connectionString
+  db=new Client({connectionString,
    connectionTimeoutMillis:6000,query_timeout:6000,statement_timeout:6000})
   await db.connect()
   const meta=await db.query(`select current_database() as db,current_user as role,

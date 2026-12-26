@@ -10,6 +10,7 @@ import {
 } from '../lib/providerPixProof.js'
 import {finalEvidenceValid} from '../lib/providerPixIssue.js'
 import {issueProviderPix} from '../lib/issueProviderPix.js'
+import {validateNeonTestDatabaseUrl} from '../lib/neonTestDestination.js'
 const {Client}=pg
 const out=(res,code,body)=>{
  res.statusCode=code
@@ -65,6 +66,14 @@ export default async function handler(req,res){
   return out(res,503,{error:'provider_issuance_disabled'})
  if(req.method==='POST'&&req.body?.action!=='create')
   return out(res,400,{error:'invalid_action'})
+ const writing=req.method==='POST'
+ let neonConnectionString
+ try{
+  neonConnectionString=validateNeonTestDatabaseUrl(writing?
+   process.env.UGO_NEON_TEST_WRITE_URL:process.env.UGO_NEON_TEST_READONLY_URL).connectionString
+ }catch{
+  return out(res,503,{error:writing?'provider_issuance_disabled':'provider_checkout_not_configured'})
+ }
  const serviceId=req.method==='GET'?req.query?.serviceId:req.body?.serviceId
  if(typeof serviceId!=='string'||!UUID.test(serviceId))
   return out(res,400,{error:'invalid_service_id'})
@@ -88,9 +97,7 @@ export default async function handler(req,res){
    serviceId+'&usuario_id=eq.'+user.id+'&tipo=eq.despues&limit=1',token,key)
   if(!finalEvidenceValid(evidence))
    return out(res,409,{error:'final_evidence_not_verified'})
-  const writing=req.method==='POST'
-  db=new Client({connectionString:writing?process.env.UGO_NEON_TEST_WRITE_URL:
-   process.env.UGO_NEON_TEST_READONLY_URL,
+  db=new Client({connectionString:neonConnectionString,
    connectionTimeoutMillis:5000,query_timeout:5000,statement_timeout:5000})
   await db.connect()
   const role=await db.query('select current_database() as db,current_user as role')

@@ -1,0 +1,106 @@
+{
+  "command": "npm audit --json",
+  "exitStatus": 1,
+  "scope": "Consulta acotada a las entradas high/critical para resolver el antecedente; no npm audit fix; sin instalaciones ni actualizaciones en esta auditoría.",
+  "auditMetadata": {
+    "info": 0,
+    "low": 0,
+    "moderate": 10,
+    "high": 1,
+    "critical": 2,
+    "total": 13
+  },
+  "discrepancy": "El install previo informó 2 vulnerabilities (1 high, 1 critical); el audit actual informa 13 entradas (1 high, 2 critical, 10 moderate). No se puede confirmar que el antecedente de dos sea exhaustivo.",
+  "selectedVulnerabilities": {
+    "@modelcontextprotocol/server": {
+      "severity": "high",
+      "isDirectAccordingToAudit": true,
+      "lockVersion": "2.1.0",
+      "installedVersion": "2.1.0",
+      "dependencyChain": "ugo-deploy -> @modelcontextprotocol/server (dependencies directas en package.json y mcp/ugo-actions/package.json)",
+      "via": [
+        {
+          "source": 1242647,
+          "name": "@modelcontextprotocol/server",
+          "severity": "high",
+          "range": ">=2.0.0 <2.3.0",
+          "url": "https://github.com/advisories/GHSA-jm63-cq47-j5jp"
+        },
+        {
+          "source": 1242648,
+          "name": "@modelcontextprotocol/server",
+          "severity": "high",
+          "range": ">=2.0.0 <2.3.0",
+          "url": "https://github.com/advisories/GHSA-46jr-4wx8-v453"
+        },
+        {
+          "source": 1242666,
+          "name": "@modelcontextprotocol/server",
+          "severity": "moderate",
+          "range": ">=2.0.0 <2.3.0",
+          "url": "https://github.com/advisories/GHSA-rvq5-wwqv-78pq"
+        }
+      ],
+      "auditRange": "2.0.0 - 2.2.0",
+      "auditNodes": [
+        "node_modules/@modelcontextprotocol/server"
+      ]
+    },
+    "vite": {
+      "severity": "critical",
+      "isDirectAccordingToAudit": true,
+      "lockVersion": "8.1.6",
+      "installedVersion": "8.1.6",
+      "dependencyChain": "ugo-deploy -> vite (devDependencies directas)",
+      "via": [
+        {
+          "source": 1253288,
+          "name": "vite",
+          "severity": "critical",
+          "range": ">=8.0.0 <8.1.7",
+          "url": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7"
+        }
+      ],
+      "auditRange": "8.0.0 - 8.1.6",
+      "auditNodes": [
+        "node_modules/vite"
+      ]
+    },
+    "cross-spawn": {
+      "severity": "critical",
+      "isDirectAccordingToAudit": false,
+      "lockVersion": "7.0.6",
+      "installedVersion": "7.1.2",
+      "dependencyChain": "ugo-deploy -> eslint (devDependency directa) -> cross-spawn (transitiva de desarrollo)",
+      "via": [
+        {
+          "source": 1250823,
+          "name": "cross-spawn",
+          "severity": "critical",
+          "range": ">=7.0.0 <7.1.0",
+          "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m"
+        },
+        {
+          "source": 1251546,
+          "name": "cross-spawn",
+          "severity": "high",
+          "range": ">=7.0.4 <7.1.0",
+          "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh"
+        },
+        {
+          "source": 1251581,
+          "name": "cross-spawn",
+          "severity": "high",
+          "range": ">=7.0.0 <7.1.1",
+          "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f"
+        }
+      ],
+      "auditRange": "7.0.0 - 7.1.0",
+      "auditNodes": [
+        "node_modules/cross-spawn"
+      ]
+    }
+  },
+  "lockVsInstalledNote": "Se registran por separado lockVersion e installedVersion porque el árbol instalado y package-lock.json no son idénticos para cross-spawn/eslint/minimatch. No se modificaron.",
+  "notInvestigated": "Las 10 entradas moderate no se investigaron para no abrir otra auditoría general."
+}

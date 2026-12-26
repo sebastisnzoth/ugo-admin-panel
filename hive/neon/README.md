@@ -97,9 +97,13 @@ hive/neon/apply.sh apply                # posteriores: idempotente
 hive/neon/apply.sh verify
 ```
 
-La URL viaja en `HIVE_TEST_DATABASE_URL` (secreto). Los parámetros de la puerta de destino
-viajan en `PGOPTIONS`, nunca en `argv` ni en logs. Si se conoce la huella esperada:
-`HIVE_EXPECTED_FINGERPRINT=<sha256>`.
+La URL viaja en `HIVE_TEST_DATABASE_URL` (secreto). Antes de invocar `psql`, `apply.sh`
+valida protocolo PostgreSQL, base `hive`, hostname exacto y parámetros de conexión. En
+remoto, configure `HIVE_NEON_TEST_EXPECTED_HOST` con el hostname Neon exacto (sin scheme,
+puerto ni path) y use `sslmode=require`, `verify-full` o `verify-ca`. El acceso a
+loopback/socket exige `HIVE_ALLOW_LOCAL=true` y no puede overridear un host remoto.
+Los parámetros de la puerta de destino viajan en `PGOPTIONS`, nunca en `argv` ni en logs.
+Si se conoce la huella esperada: `HIVE_EXPECTED_FINGERPRINT=<sha256>`.
 
 **Qué prueba la identidad del destino y qué no.** La variable `hive.target_project` la
 escribe el cliente: no demuestra nada. La identidad se ancla en la huella del servidor
@@ -107,8 +111,11 @@ escribe el cliente: no demuestra nada. La identidad se ancla en la huella del se
 falsificar con `SET` y que hace abortar cualquier aplicación posterior sobre otra base.
 La dirección observada se registra **sólo como dato informativo**: en v2.1.0 formaba parte
 de la huella y un reinicio del compute de Neon la habría invalidado sin cambiar de base.
-Lo que **no** demuestra: que el host sea de Neon — Postgres no expone el id de proyecto de
-Neon en SQL. Está declarado así en `hive.meta` y en `08_verify`.
+La validación previa de `apply.sh` comprueba que la URL use el hostname Neon exacto
+configurado; **no demuestra por sí sola** que el proyecto remoto sea `dry-heart-24391962`
+ni que las credenciales pertenezcan a ese proyecto — Postgres no expone el id de proyecto
+de Neon en SQL. La identidad de la base se ancla en la huella del servidor y queda declarada
+en `hive.meta` y en `08_verify`.
 
 ## Cola: contrato del worker
 

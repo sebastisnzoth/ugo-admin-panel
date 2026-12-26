@@ -4,6 +4,7 @@ import{supabase as adminSupabase}from'../lib/supabase'
 import{extendedMessages}from'./translations/extended'
 import{coreMessages}from'./translations/core'
 import{faxinaMessages}from'./translations/faxina'
+import{oauthMessages}from'./translations/oauth'
 
 export type UgoLocale='pt-BR'|'es'|'en'
 type LocaleContextValue={locale:UgoLocale;setLocale:(locale:UgoLocale)=>void;t:(key:string,params?:Record<string,string|number>)=>string}
@@ -85,6 +86,7 @@ Object.assign(messages["en"],{"admin.dashboard.title":"UGO real-time monitoring"
 for(const locale of ['pt-BR','es','en'] as const)Object.assign(messages[locale],coreMessages[locale])
 for(const locale of ['pt-BR','es','en'] as const)Object.assign(messages[locale],extendedMessages[locale])
 for(const locale of ['pt-BR','es','en'] as const)Object.assign(messages[locale],faxinaMessages[locale])
+for(const locale of ['pt-BR','es','en'] as const)Object.assign(messages[locale],oauthMessages[locale])
 function translate(locale:UgoLocale,key:string,params?:Record<string,string|number>):string{
  const template=messages[locale][key]??messages['pt-BR'][key]??key
  return template.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g,(match,name:string)=>{

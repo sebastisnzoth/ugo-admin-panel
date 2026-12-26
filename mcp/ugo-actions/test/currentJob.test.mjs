@@ -12,10 +12,10 @@ const SERVICE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SERVICE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 const baseEnv = {
-  UGO_MCP_SUPABASE_URL: "https://trfsjuseqjxlhrxuvdsm.supabase.co",
+  UGO_MCP_SUPABASE_URL: "https://tmossnqfwfwjrtzwcbmm.supabase.co",
   UGO_MCP_SUPABASE_PUBLISHABLE_KEY: "publishable-test-key",
   UGO_MCP_USER_ACCESS_TOKEN: "user-session-token",
-  UGO_MCP_EXPECTED_PROJECT_REF: "trfsjuseqjxlhrxuvdsm",
+  UGO_MCP_EXPECTED_PROJECT_REF: "tmossnqfwfwjrtzwcbmm",
 };
 
 function response(body, status = 200) {
@@ -100,6 +100,27 @@ test("servicio existente: cliente obtiene sólo el servicio autorizado", async (
   assert.equal(result.service.id, SERVICE_A);
   assert.equal(result.service.estado, "en_progreso");
   assert.equal("metadata" in result.service, false);
+});
+
+test("current job rechaza una respuesta cruzada aunque la query tuviera ownership", async () => {
+  const { fetchImpl } = makeFetch({
+    authId: CLIENT_ID,
+    profile: { id: CLIENT_ID, tipo: "cliente", activo: true },
+    services: [service()],
+  });
+  const hostileFetch = async (url, options) => {
+    if (new URL(String(url)).pathname === "/rest/v1/servicios") {
+      return response([service({ id: SERVICE_B, cliente_id: PROVIDER_ID })]);
+    }
+    return fetchImpl(url, options);
+  };
+  await assert.rejects(
+    () => getCurrentJob(
+      { userId: CLIENT_ID, role: "client", serviceId: SERVICE_A },
+      { env: baseEnv, fetchImpl: hostileFetch }
+    ),
+    error => error?.code === "service_scope_mismatch"
+  );
 });
 
 test("usuario sin servicio activo devuelve none como resultado válido", async () => {
@@ -243,7 +264,7 @@ test("error de backend se devuelve como error controlado", async () => {
         { userId: CLIENT_ID, role: "client", serviceId: SERVICE_A },
         { env: baseEnv, fetchImpl }
       ),
-    (error) => error?.code === "backend_error" && error?.status === 503
+    (error) => error?.code === "backend_error" && error?.status === 503 && !error.message.includes("upstream failure")
   );
 });
 
@@ -258,14 +279,54 @@ test("parámetros inválidos son rechazados antes de contactar el backend", () =
   );
 });
 
-test("configuración puede fijar el project ref esperado y rechazar UGO Arena", () => {
-  assert.equal(loadRuntimeConfig(baseEnv).projectRef, "trfsjuseqjxlhrxuvdsm");
+test("configuración exige ref esperado, hostname exacto, HTTPS y TEST", () => {
+  assert.equal(loadRuntimeConfig(baseEnv).projectRef, "tmossnqfwfwjrtzwcbmm");
   assert.throws(
-    () =>
-      loadRuntimeConfig({
-        ...baseEnv,
-        UGO_MCP_SUPABASE_URL: "https://tmossnqfwfwjrtzwcbmm.supabase.co",
-      }),
+    () => loadRuntimeConfig({ ...baseEnv, UGO_MCP_EXPECTED_PROJECT_REF: "" }),
+    (error) => error?.code === "configuration_required"
+  );
+  assert.throws(
+    () => loadRuntimeConfig({
+      ...baseEnv,
+      UGO_MCP_SUPABASE_URL: "https://tmossnqfwfwjrtzwcbmm.supabase.co.evil.test",
+    }),
     (error) => error?.code === "wrong_project"
+  );
+  assert.throws(
+    () => loadRuntimeConfig({
+      ...baseEnv,
+      UGO_MCP_SUPABASE_URL: "http://tmossnqfwfwjrtzwcbmm.supabase.co",
+    }),
+    (error) => error?.code === "invalid_configuration"
+  );
+  assert.throws(
+    () => loadRuntimeConfig({
+      ...baseEnv,
+      UGO_MCP_SUPABASE_URL: "https://trfsjuseqjxlhrxuvdsm.supabase.co",
+      UGO_MCP_EXPECTED_PROJECT_REF: "trfsjuseqjxlhrxuvdsm",
+    }),
+    (error) => error?.code === "test_target_required"
+  );
+});
+
+test("localhost es una excepción local explícita y no cambia el proyecto lógico", () => {
+  const local = loadRuntimeConfig({
+    ...baseEnv,
+    UGO_MCP_SUPABASE_URL: "http://127.0.0.1:54321",
+    UGO_MCP_ALLOW_LOCAL: "true",
+  });
+  assert.equal(local.projectRef, "tmossnqfwfwjrtzwcbmm");
+  assert.equal(local.local, true);
+  assert.throws(
+    () => loadRuntimeConfig({ ...baseEnv, UGO_MCP_SUPABASE_URL: "http://localhost:54321" }),
+    (error) => error?.code === "wrong_project"
+  );
+  assert.throws(
+    () => loadRuntimeConfig({
+      ...baseEnv,
+      UGO_MCP_SUPABASE_URL: "ftp://127.0.0.1:54321",
+      UGO_MCP_ALLOW_LOCAL: "true",
+    }),
+    (error) => error?.code === "invalid_configuration"
   );
 });
