@@ -492,8 +492,7 @@ test("ugo_rate_service: PROD queda bloqueado antes de insertar", async () => {
       { env: prodEnv, fetchImpl }
     ),
     error =>
-      error?.code === "backend_contract_not_ready" &&
-      error?.status === 409
+      error?.code === "test_target_required"
   );
 
   assert.equal(postCalls(calls).length, 0);

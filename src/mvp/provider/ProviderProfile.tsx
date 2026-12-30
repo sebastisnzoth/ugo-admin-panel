@@ -4,6 +4,7 @@ import{useProviderData}from'./providerData'
 import{useProviderFlow}from'./providerFlow'
 import{ProviderCategoriesEditor}from'./ProviderCategoriesEditor'
 import{ProviderCalendarIntegration}from'./ProviderCalendarIntegration'
+import{OAuthGrantPanel}from'../oauth/OAuthGrantPanel'
 import{ProviderPortfolioAvailability}from'./ProviderPortfolioAvailability'
 import{ProviderVerifiedDocuments}from'./ProviderVerifiedDocuments'
 import{ProviderSupportSelector}from'./ProviderSupportSelector'
@@ -78,6 +79,7 @@ export function ProviderProfileScreen(){
    <details className="provider-setting"><summary><span className="provider-setting-icon">$</span><div><strong>{t('screen.provider_profile.31')}</strong><small>{t('screen.provider_profile.32')}</small></div></summary><div className="provider-setting-content"><p>{t('screen.provider_profile.33')}</p><Button variant="ghost" onClick={flow.actions.openEarnings}>{t('screen.provider_profile.34')}</Button></div></details>
    <h3 className="provider-settings-group-title">{t('providerProfileUx.group3')}</h3>
    <details className="provider-setting"><summary><span className="provider-setting-icon">▣</span><div><strong>{t('screen.provider_profile.35')}</strong><small>{t('screen.provider_profile.36')}</small></div></summary><div className="provider-setting-content"><ProviderCalendarIntegration/></div></details>
+   <details className="provider-setting"><summary><span className="provider-setting-icon" aria-hidden="true">◇</span><div><strong>{t('oauth.connections')}</strong><small>{t('oauth.connectionsHelp')}</small></div></summary><div className="provider-setting-content"><OAuthGrantPanel accessToken={d.accessToken}/></div></details>
    <details className="provider-setting"><summary><span className="provider-setting-icon">●</span><div><strong>{t('screen.provider_profile.37')}</strong><small>{d.debtBlocked?t('providerHome.paused'):!d.online?t('providerProfile.notAccepting'):!d.matchingReady?t('providerHome.gpsPending'):t('providerProfile.accepting')}</small></div></summary><div className="provider-setting-content"><p>{t('providerProfile.notificationsHelp')}</p><Button variant="ghost" onClick={d.toggleOnline} disabled={d.busy||(d.debtBlocked&&!d.online)}>{d.online?t('providerProfile.setOffline'):t('providerProfile.setOnline')}</Button></div></details>
    <h3 className="provider-settings-group-title">{t('providerProfileUx.group4')}</h3>
    <details className="provider-setting provider-support-setting"><summary><span className="provider-setting-icon" aria-hidden="true">?</span><div><strong>{t('screen.provider_profile.38')}</strong><small>{t('screen.provider_profile.39')}</small></div></summary>

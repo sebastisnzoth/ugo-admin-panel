@@ -36,6 +36,7 @@ const UgoDemoBoundary=lazy(()=>import('./UgoDemoBoundary').then(module=>({defaul
 const UgoClientWeb=lazy(()=>import('./UgoClientWeb').then(module=>({default:module.UgoClientWeb})))
 const UgoTestDemo=lazy(()=>import('./UgoTestDemo').then(module=>({default:module.UgoTestDemo})))
 const ProviderRecruitmentLanding=lazy(()=>import('./ProviderRecruitmentLanding').then(module=>({default:module.ProviderRecruitmentLanding})))
+const OAuthConsent=lazy(()=>import('./oauth/OAuthConsent').then(module=>({default:module.OAuthConsent})))
 
 function RouteLoading(){const{t}=useLocale();return <LoadingScreen label={t('route.loading')}/>}
 function Deferred({children}:{children:React.ReactNode}){return <Suspense fallback={<RouteLoading/>}>{children}</Suspense>}
@@ -44,6 +45,7 @@ function ClientApp({web=false}:{web?:boolean}){const app=<><RecoveryGate role="c
 function ProviderApp({web=false}:{web?:boolean}){const app=<><RecoveryGate role="provider"><ProviderFlowProvider><Deferred><ProviderRoot/></Deferred></ProviderFlowProvider></RecoveryGate></>;return web?<BrowserShell>{app}</BrowserShell>:app}
 
 function MvpAppRoutes(){
+ if(window.location.pathname==='/mcp/authorize')return <Deferred><OAuthConsent/></Deferred>
  const route=resolveAppRoute(window.location.search)
  if(route==='demo')return <Deferred><UgoTestDemo/></Deferred>
  if(route==='recruit')return <Deferred><ProviderRecruitmentLanding/></Deferred>

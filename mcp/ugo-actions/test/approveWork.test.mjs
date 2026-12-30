@@ -520,8 +520,7 @@ test("ugo_approve_work: PROD queda bloqueado antes de mutar", async () => {
         { env: prodEnv, fetchImpl }
       ),
     (error) =>
-      error?.code === "backend_contract_not_ready" &&
-      error?.status === 409
+      error?.code === "test_target_required"
   );
 
   assert.equal(rpcCalls(calls).length, 0);

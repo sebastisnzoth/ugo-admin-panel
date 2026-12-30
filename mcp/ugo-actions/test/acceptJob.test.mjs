@@ -275,7 +275,7 @@ test("ugo_accept_job: PROD queda bloqueado hasta promover deuda/agenda", async (
       { userId: PROVIDER_A, role: "provider", serviceId: SERVICE_A, offerId: OFFER_A },
       { env: prodEnv, fetchImpl }
     ),
-    (error) => error?.code === "backend_contract_not_ready" && error?.status === 409
+    (error) => error?.code === "test_target_required"
   );
   assert.equal(calls.some(({ url }) => url.includes("/rpc/aceptar_oferta")), false);
 });
