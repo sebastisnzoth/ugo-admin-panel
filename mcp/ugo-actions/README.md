@@ -47,14 +47,51 @@ For the FCC wrapper, open `fcc-codex`, run `/mcp`, and verify that `ugo-actions`
 
 UGO Actions reads and mutations use the caller's real Supabase session and the database RLS/RPC boundary. They do not use `service_role`.
 
-Runtime variables:
+Runtime variables (UGO TEST only):
 
-- `UGO_MCP_SUPABASE_URL`: Supabase URL for the intended UGO project.
-- `UGO_MCP_SUPABASE_PUBLISHABLE_KEY`: browser-safe publishable key for that project.
-- `UGO_MCP_USER_ACCESS_TOKEN`: authenticated user's session access token. Keep it in the MCP process environment; never commit it and never paste it into model prompts/tool arguments.
-- `UGO_MCP_EXPECTED_PROJECT_REF`: optional project-ref guard. For the current UGO target use `trfsjuseqjxlhrxuvdsm`.
+- `UGO_MCP_SUPABASE_URL`: `https://tmossnqfwfwjrtzwcbmm.supabase.co`.
+- `UGO_MCP_SUPABASE_PUBLISHABLE_KEY`: browser-safe publishable key for that TEST project.
+- `UGO_MCP_USER_ACCESS_TOKEN`: authenticated user's existing session access token for local stdio use. Keep it in the MCP process environment; never commit it and never paste it into model prompts/tool arguments.
+- `UGO_MCP_EXPECTED_PROJECT_REF`: `tmossnqfwfwjrtzwcbmm` (the adapter fails closed for any other target).
 
-The current application test target in `src/lib/supabaseProject.ts` is UGO Arena (`tmossnqfwfwjrtzwcbmm`). The MCP read path therefore requires its own explicit runtime target and must not silently inherit that application test target when the intended backend is UGO (`trfsjuseqjxlhrxuvdsm`).
+The application and the MCP HTTP adapter use the same UGO TEST project. Production (`trfsjuseqjxlhrxuvdsm`) is never a fallback. Stdio retains the explicit existing-user-token flow and is read-only by default; set `UGO_MCP_ALLOW_WRITES=true` only for a deliberate local TEST mutation opt-in. The HTTP surface uses OAuth access tokens, active grants and the additional client allowlist described below.
+
+## HTTP MCP and OAuth 2.1 (TEST)
+
+`/api/mcp` is a rewrite to the existing `/api/test?ugo_mcp=1` function. It does not add another Vercel function, preserving the Hobby limit of 12 functions.
+
+Discovery is available at `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server`; the legacy `/api/mcp?metadata=1` alias remains available. The authorization server metadata advertises Supabase's `/auth/v1/oauth/authorize`, `/auth/v1/oauth/token`, `/auth/v1/oauth/userinfo` and JWKS endpoints, with Authorization Code + PKCE S256. Supabase's own discovery document is `https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1`.
+
+Required public/runtime configuration:
+
+- `UGO_MCP_SUPABASE_URL` and `UGO_MCP_SUPABASE_PUBLISHABLE_KEY` (or the already pinned TEST `SUPABASE_URL`/`SUPABASE_ANON_KEY`).
+- `UGO_MCP_RESOURCE_URL`: the exact public MCP URL, for example `https://<test-deployment>.vercel.app/api/mcp`. Configure it for a non-loopback deployment; when set, it is authoritative for both discovery and Host validation. As an explicit alternative, `UGO_MCP_ALLOWED_HOSTS` can contain the exact deployment host(s) and derive the resource without reflecting an arbitrary Host.
+- `UGO_MCP_ALLOWED_HOSTS`: exact deployment host(s), used for derivation only when `UGO_MCP_RESOURCE_URL` is unset; it cannot override a configured resource host.
+- `UGO_MCP_ALLOWED_ORIGINS`: optional exact browser origins; non-browser MCP clients do not need an Origin header.
+- `UGO_MCP_ALLOW_LOCAL=true` only for an explicitly local Supabase/loopback development setup.
+- `UGO_MCP_ALLOW_WRITES=false` by default. If writes are deliberately enabled, `UGO_MCP_WRITE_CLIENT_IDS` must contain the exact OAuth client UUID(s); otherwise the adapter fails closed and every client remains read-only.
+
+Before any live TEST change, visibly confirm both the Supabase project ref (`tmossnqfwfwjrtzwcbmm`) and the Vercel destination. Never use production as a test target.
+
+OAuth setup is performed in Supabase Auth, not in a parallel UGO token table:
+
+1. Enable **Authentication → OAuth Server** and set its authorization path to `/mcp/authorize` (with the TEST Site URL as origin).
+2. Register the MCP client as a public PKCE client with its exact redirect URI(s). Do not put a client secret in this repository or in browser code. Dynamic registration may be enabled only with explicit user consent and redirect validation.
+3. Request only Supabase's standard OIDC scopes: `openid`, `profile`, `email`, `phone`. Supabase does not currently support custom `ugo:read`/`ugo:write` scopes. Those OIDC scopes control identity claims, not database permissions; the existing service ownership checks, RPCs and RLS remain authoritative.
+4. The consent page at `/mcp/authorize?authorization_id=...` uses the existing Cliente/Proveedor sessions, verifies the user with `getUser` and checks the active canonical `usuarios` profile/role before calling Supabase Auth's `getAuthorizationDetails`, `approveAuthorization` and `denyAuthorization` methods. Return URLs are checked against the registered `redirect_uri`. The verified URI is kept only in tab-scoped `sessionStorage`, bound to the authorization and user, so an already-consented `OAuthRedirect` response can preserve `code`/`state` safely; if that binding is unavailable, the flow fails closed and asks the user to restart from the client.
+5. The Cliente and Proveedor profile screens list grants and revoke them through Supabase Auth. No token is displayed or persisted by the UI.
+
+The HTTP verifier validates the bearer token with `/auth/v1/user`, checks `sub`/`user_id`, `role`, `aud`, `iss`, `session_id`, `client_id`, `iat` and `exp`, rejects service-role credentials, then requires an active grant for that client on every request. Revocation therefore fails closed in this adapter. Supabase revocation also invalidates the client's sessions/refresh tokens; an already issued access token can remain valid for other Supabase endpoints until expiry, so revocation is not described as instant global invalidation.
+
+Every tool in the mutating set requests an MCP `elicitation/create` confirmation before entering its domain callback. The first call returns `input_required`; only an accepted response containing `confirm: true` invokes the existing mutation. Decline, cancel, invalid confirmation, or a client without elicitation support cannot reach the backend. This confirmation is independent of the OAuth write-client allowlist and does not let the model choose roles, permissions, payments, or state transitions.
+
+The SDK's `requestState.verify` hook verifies the HMAC/TTL and the server-side pending record binds it to the authenticated principal, exact tool and exact input; consumption is single-use. The default Vercel export remains read-only and both Vercel and stdio remain fail-closed without a complete manager: deployments that deliberately opt in must inject one complete shared manager with `createVercelHandler`; no module-scope legacy manager is created implicitly. A process-local store is for tests only. A multi-instance/serverless deployment requires an explicitly injected shared stateful manager and remains a deployment gate. Writes stay disabled by default.
+
+The store-backed manager derives an operation-scoped `writeProof` from its explicit secret and passes it only to stores that require principal context. The adapter canonicalizes hex ETags and sends that proof in a separate RPC argument; the proposed SQL stores it as a separate column and never returns it. Identical CAS payloads are no-ops, including consumed replays, so ETag and revision are preserved. `clientMessageId` is mandatory for chat sends and is reused on retries; a fresh retry key is never generated implicitly. These are local/proposal behaviors, not evidence that PostgreSQL, PostgREST or distributed exactly-once execution has been verified.
+
+**RLS deployment gate:** OAuth access tokens are user tokens and can otherwise inherit the same PostgREST privileges as a web session. The MCP tool filters do not restrict direct PostgREST calls. Before exposing a third-party OAuth client live, audit and apply client-specific RLS/RPC restrictions using the token's `client_id` claim (or an equivalent server-only trusted-call boundary). Do not claim least-privilege database access until that gate is verified in TEST.
+
+The canonical chat tools use `public.mensajes` scoped by an exact owned `serviceId`; they do not use the legacy `mensajes_servicio` table. Chat sends preserve the database contact-details guard and `clientMessageId` idempotency.
 
 ## Current tools
 
@@ -140,6 +177,14 @@ The tool requires `role=client`, queries `direcciones_cliente` with an explicit 
 Read-only recent service history for an authenticated client or provider.
 
 The query applies the corresponding ownership filter (`cliente_id` or `proveedor_id`) plus RLS, orders by recent update and accepts a bounded `limit` (maximum 50). The returned summary omits counterpart IDs, exact addresses and arbitrary service metadata.
+
+### `ugo_create_service_request`
+
+Creates a client-owned service request in TEST through the existing `servicios` insert/RLS contract. It requires `userId`, `role=client`, `categoryId`, a UUID `requestId`, `description` and `address`; optional `scheduledFor` and `urgency` are validated. The tool fixes `cliente_id` from the authenticated user and `estado=buscando`, stores `request_draft_id` for the existing uniqueness/idempotency contract, and rejects provider, price, payment, arbitrary metadata or lifecycle fields. It does not start matching automatically.
+
+### `ugo_start_matching`
+
+Starts the canonical `iniciar_matching` RPC for an owned client service, or `iniciar_matching_dirigido` when an explicit `providerId` is supplied. If `ubicacion_cliente` is absent, `latitude` and `longitude` are required together and are persisted through `guardar_ubicacion_servicio_cliente`; no fabricated location is accepted. Returned offers are sanitized and each `oferta_id` is checked against `ofertas_servicio.servicio_id` and `proveedor_id`. Both tools are TEST-gated and mutating tools, so they remain hidden unless writes are explicitly enabled.
 
 ### `ugo_accept_job`
 
@@ -339,7 +384,7 @@ The MCP treats all except `completado`, `cancelado` and `disputado` as active fo
 
 Repository and UGO Arena TEST audit on 2026-09-25 established that `esperando_aprobacion -> cierre` is not one universal mutation:
 
-- the Client UI calls `aprobar_servicio(p_servicio_id)` for the exact client-owned service;
+- the Client UI delegates to `approvePendingClientService`, which preserves the legacy `aprobar_servicio` route for funded services and uses `aprobar_trabajo_sin_pago` for work-only approval;
 - electronic approval requires protected retained payment with a real processor reference, then completes the service and releases the payment;
 - cash approval records `metadata.trabajo_aprobado_at` and intentionally keeps the service in `esperando_aprobacion`;
 - only the later client action `confirmar_pago_efectivo_cliente(p_servicio_id)` marks the cash payment released and moves that same service to `completado`;
@@ -358,7 +403,9 @@ Run:
 npm run validate
 ```
 
-This performs JavaScript syntax checks and the MCP unit tests.
+This performs JavaScript syntax checks and the MCP unit tests. The closure run on 2026-12-18 completed locally with **341/341 PASS** after `npm run check && npm test`; these are synthetic/unit tests, not a remote TEST-database certification.
+
+The detailed local closure and the separate remote prerequisites are recorded in [`docs/ENTREGA_I_CIERRE_LOCAL.md`](../../docs/ENTREGA_I_CIERRE_LOCAL.md). The SQL files under `proposals/` were inspected statically only and were not applied. Before any remote write test, the operator must separately authorize the exact TEST project and migration, provide authorized TEST credentials/JWT claims, and verify owner/session/client ACLs, PostgREST exposure and concurrent/ambiguous behavior.
 
 GitHub Actions also runs the isolated `UGO Actions MCP CI` workflow for changes under `mcp/ugo-actions/**`. The workflow does not require production secrets or write access.
 

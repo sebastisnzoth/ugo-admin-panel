@@ -152,7 +152,21 @@ export async function getCurrentUser(
     `${config.supabaseUrl}/rest/v1/usuarios?${userParams.toString()}`,
     config
   );
-  const user = sanitizeUser(Array.isArray(userRows) ? userRows[0] : null);
+  const userRow = Array.isArray(userRows) ? userRows[0] : null;
+  const expectedType = parsed.role === "client" ? "cliente" : "proveedor";
+  if (
+    userRow &&
+    (userRow.id !== parsed.userId ||
+      userRow.tipo !== expectedType ||
+      userRow.activo !== true)
+  ) {
+    throw new UgoMcpError(
+      "user_scope_mismatch",
+      "El perfil recibido no pertenece al usuario autenticado",
+      502
+    );
+  }
+  const user = sanitizeUser(userRow);
   if (!user) {
     return {
       status: "not_found_or_unauthorized",
@@ -179,6 +193,13 @@ export async function getCurrentUser(
     config
   );
   const rawProfile = Array.isArray(profileRows) ? profileRows[0] : null;
+  if (rawProfile && rawProfile.usuario_id !== parsed.userId) {
+    throw new UgoMcpError(
+      "profile_scope_mismatch",
+      "El detalle de perfil recibido no pertenece al usuario autenticado",
+      502
+    );
+  }
   const profile =
     parsed.role === "client"
       ? sanitizeClientProfile(rawProfile)
@@ -264,10 +285,14 @@ export async function getProviderOffers(
   );
   const offers = Array.isArray(rows) ? rows : [];
   for (const row of offers) {
-    if (row?.proveedor_id && row.proveedor_id !== parsed.userId) {
+    if (
+      row?.proveedor_id !== parsed.userId ||
+      typeof row?.servicio_id !== "string" ||
+      row?.servicio?.id !== row.servicio_id
+    ) {
       throw new UgoMcpError(
         "offer_scope_mismatch",
-        "La oferta recibida no pertenece al proveedor autenticado",
+        "La oferta recibida no coincide con el proveedor y servicio autorizados",
         502
       );
     }
@@ -326,7 +351,7 @@ export async function getSavedPlaces(
   );
   const places = Array.isArray(rows) ? rows : [];
   for (const row of places) {
-    if (row?.usuario_id && row.usuario_id !== parsed.userId) {
+    if (row?.usuario_id !== parsed.userId) {
       throw new UgoMcpError(
         "saved_place_scope_mismatch",
         "El lugar guardado recibido no pertenece al cliente autenticado",
@@ -392,7 +417,7 @@ export async function getJobHistory(
   const services = Array.isArray(rows) ? rows : [];
   for (const row of services) {
     const owner = parsed.role === "client" ? row?.cliente_id : row?.proveedor_id;
-    if (owner && owner !== parsed.userId) {
+    if (typeof row?.id !== "string" || owner !== parsed.userId) {
       throw new UgoMcpError(
         "history_scope_mismatch",
         "El historial recibido contiene un servicio fuera del usuario autenticado",
