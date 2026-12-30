@@ -1,5 +1,13 @@
 # UGO MCP · preparación de habilitación E2E con dos cuentas
 
+> **Nota de extracción (PR #636, paso 2 solo lectura):** este documento se
+> escribió sobre la rama completa del PR #634. En esta rama no están
+> `src/http.js`, `src/vercel.js`, `src/confirmation.js` ni las rewrites de
+> Vercel; las secciones que los describen son auditoría histórica, no
+> código presente. La propuesta SQL del guard vive en
+> `supabase/proposals/`, fuera de `supabase/migrations/`, y no se aplicó.
+
+
 Fecha: 2026-12-18 (UTC)  
 Rama: `arena/55ad03ed-ugo-admin-panel`  
 HEAD: `0b013ac6c1b79e76bcb5a501d1be10f3ce084ea2`  

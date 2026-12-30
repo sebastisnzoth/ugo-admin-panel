@@ -15,16 +15,17 @@ async function loadRedirectModule() {
   return import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`)
 }
 
-test('MCP HTTP uses the existing Vercel function and exact TEST rewrite', async () => {
-  const [api, vercel] = await Promise.all([read('api/test.ts'), read('vercel.json')])
-  assert.match(api, /handleMcpRequest/)
-  assert.match(api, /ugo_mcp/)
-  const config = JSON.parse(vercel)
-  assert.ok(config.rewrites.some(item => item.source === '/api/mcp' && item.destination === '/api/test?ugo_mcp=1'))
-  for (const source of ['/.well-known/oauth-protected-resource/api/mcp', '/.well-known/oauth-authorization-server']) {
-    assert.ok(config.rewrites.some(item => item.source === source && item.destination === '/api/test?ugo_mcp=1'))
-  }
-  await assert.rejects(() => read('api/mcp.js'))
+test('canonical MCP surface is the Supabase Edge Function, read-only', async () => {
+  const [edge, config] = await Promise.all([
+    read('supabase/functions/ugo-mcp/index.ts'),
+    read('supabase/config.toml'),
+  ])
+  assert.match(edge, /allowWrites: false/)
+  assert.match(edge, /withOAuthProtectedResource/)
+  assert.match(edge, /withSupabase/)
+  assert.doesNotMatch(edge, /UGO_MCP_ALLOW_WRITES/)
+  assert.match(config, /\[functions\.ugo-mcp\]/)
+  assert.match(config, /verify_jwt = false/)
 })
 
 test('OAuth consent validates authorization identity and binds it to the signed-in user', async () => {
@@ -120,7 +121,12 @@ test('canonical chat transport never targets the legacy mensajes_servicio table'
   assert.match(server, /ugo_send_service_message/)
 })
 
-test('HTTP scope policy is limited to Supabase standard OIDC scopes', async () => {
-  const { UGO_MCP_SCOPES } = await import('../../mcp/ugo-actions/src/http.js')
-  assert.deepEqual([...UGO_MCP_SCOPES], ['openid', 'profile', 'email', 'phone'])
+test('OAuth scope policy is limited to Supabase standard OIDC scopes', async () => {
+  const [consent, grants] = await Promise.all([
+    read('src/mvp/oauth/OAuthConsent.tsx'),
+    read('src/lib/oauthGrants.ts'),
+  ])
+  for (const source of [consent, grants]) {
+    assert.match(source, /STANDARD_SCOPES = new Set\(\['openid', 'profile', 'email', 'phone'\]\)/)
+  }
 })

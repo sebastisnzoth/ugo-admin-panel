@@ -229,7 +229,7 @@ test('Edge, SQL and packaging artifacts preserve the local safety contract', asy
   const [edge, config, sql, packaging] = await Promise.all([
     readFile(new URL('../../supabase/functions/ugo-mcp/index.ts', import.meta.url), 'utf8'),
     readFile(new URL('../../supabase/config.toml', import.meta.url), 'utf8'),
-    readFile(new URL('../../supabase/migrations/20261218000000_ugo_mcp_oauth_session_guard_v1.sql', import.meta.url), 'utf8'),
+    readFile(new URL('../../supabase/proposals/20261218000000_ugo_mcp_oauth_session_guard_v1.sql', import.meta.url), 'utf8'),
     readFile(new URL('../../scripts/prepare-ugo-mcp-edge.mjs', import.meta.url), 'utf8'),
   ])
   assert.match(edge, /pipeline\(/)

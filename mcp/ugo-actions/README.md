@@ -1,5 +1,17 @@
 # UGO Actions MCP
 
+> **Alcance del paso 2 del plugin de ChatGPT (PR #636): solo lectura.**
+> La superficie canónica es la Edge Function `supabase/functions/ugo-mcp`
+> con `allowWrites: false` y 9 herramientas de lectura. Las herramientas
+> mutantes descriptas abajo quedan dormidas en el código: no se registran
+> en Edge ni en stdio, y sin manager de confirmación sus handlers fallan
+> cerrados. La superficie heredada de Vercel (`/api/mcp`, `src/http.js`,
+> `src/vercel.js`, `src/confirmation.js`) **no** está incluida en este PR;
+> las secciones que la describen son referencia histórica del PR #634 y
+> no describen código presente en esta rama. Pagos/Hive quedan fuera y
+> van en un paso 3 separado.
+
+
 Local MCP server for UGO operational actions used during Codex/Hugo development.
 
 ## Why this exists

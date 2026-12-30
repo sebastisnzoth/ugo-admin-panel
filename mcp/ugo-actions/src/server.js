@@ -314,7 +314,13 @@ export function createUgoActionsServer({
     // already verified by Supabase middleware and the canonical UGO profile.
     // This wrapper runs before both read callbacks and mutation confirmation,
     // so a cross-user or role-mismatched input cannot reach business logic.
-    server.registerTool(name, config, async (input, context) => {
+    const annotations = {
+      ...(config.annotations || {}),
+      readOnlyHint: !mutatingTools.has(name),
+      destructiveHint: mutatingTools.has(name),
+      openWorldHint: false,
+    };
+    server.registerTool(name, { ...config, annotations }, async (input, context) => {
       if (typeof bindIdentity !== "function") return handler(input, context);
       try {
         const boundInput = await bindIdentity(input);

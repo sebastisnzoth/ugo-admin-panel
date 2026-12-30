@@ -291,8 +291,7 @@ test("ugo_start_route: PROD queda bloqueado antes de mutar", async () => {
         { env: prodEnv, fetchImpl }
       ),
     (error) =>
-      error?.code === "backend_contract_not_ready" &&
-      error?.status === 409
+      error?.code === "test_target_required"
   );
   assert.equal(calls.some(({ url }) => url.includes("/rpc/avanzar_servicio")), false);
 });
